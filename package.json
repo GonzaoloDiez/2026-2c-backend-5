@@ -1,0 +1,51 @@
+{
+  "name": "2026-2c-mxn-tp-backend-group-5",
+  "version": "1.0.0",
+  "description": "Backend for the 2026-2c-mxn-tp project",
+  "main": "server.js",
+  "scripts": {
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "seed": "node scripts/seed.js",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ddsw-mn/2026-2c-mxn-tp-backend-group-5.git"
+  },
+  "keywords": [],
+  "author": "Grupo 5",
+  "license": "ISC",
+  "type": "module",
+  "jest": {
+    "testRunner": "jest-circus/runner"
+  },
+  "bugs": {
+    "url": "https://github.com/ddsw-mn/2026-2c-mxn-tp-backend-group-5/issues"
+  },
+  "homepage": "https://github.com/ddsw-mn/2026-2c-mxn-tp-backend-group-5#readme",
+  "dependencies": {
+    "cors": "2.8.6",
+    "dotenv": "17.4.2",
+    "express": "5.2.1",
+    "mongoose": "^9.11.2",
+    "morgan": "1.12.1",
+    "swagger-ui-express": "^5.0.1",
+    "zod": "^4.6.5",
+    "zod-openapi": "^5.4.6"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@stylistic/eslint-plugin": "^5.10.0",
+    "eslint": "10.10.0",
+    "globals": "17.12.0",
+    "jest": "29.7.0",
+    "jest-circus": "29.7.0"
+  },
+  "allowScripts": {
+    "@parcel/watcher@2.6.0": true,
+    "unrs-resolver@1.12.2": true
+  }
+}

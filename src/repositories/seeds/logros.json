@@ -1,0 +1,34 @@
+[
+  {
+    "proyecto": "Mapa de murales",
+    "fecha": "2026-09-01T12:00:00.000Z",
+    "titulo": "Relevamiento de murales",
+    "descripcion": "Fotos y ubicación de los primeros 40 murales",
+    "porcentajeConcrecion": 25,
+    "urlCodigoFuente": "https://git.example.org/furgoneta/mapa-de-murales"
+  },
+  {
+    "proyecto": "Mapa de murales",
+    "fecha": "2026-10-01T12:00:00.000Z",
+    "titulo": "Mapa navegable",
+    "descripcion": "Primera versión pública del mapa",
+    "porcentajeConcrecion": 60,
+    "urlSistema": "https://murales.example.org",
+    "urlCodigoFuente": "https://git.example.org/furgoneta/mapa-de-murales"
+  },
+  {
+    "proyecto": "Sitio institucional",
+    "fecha": "2026-09-15T12:00:00.000Z",
+    "titulo": "Maqueta aprobada",
+    "porcentajeConcrecion": 30,
+    "urlCodigoFuente": "https://git.example.org/furgoneta/sitio-institucional"
+  },
+  {
+    "proyecto": "Inventario de semillas",
+    "fecha": "2026-10-10T12:00:00.000Z",
+    "titulo": "Modelo de datos del banco",
+    "descripcion": "Tablas de especies, lotes y préstamos de semillas",
+    "porcentajeConcrecion": 40,
+    "urlCodigoFuente": "https://git.example.org/raiz/inventario-de-semillas"
+  }
+]

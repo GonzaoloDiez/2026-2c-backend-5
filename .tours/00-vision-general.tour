@@ -1,0 +1,87 @@
+{
+  "$schema": "https://aka.ms/codetour-schema",
+  "title": "00 - Visión general: cómo viaja una petición",
+  "description": "Empezá por acá. Seguimos una petición de punta a punta (crear un colectivo) para entender las capas: route, validación, controller, service, dominio, repositorio, model y manejo de errores. Los demás tours muestran flujos puntuales.",
+  "isPrimary": true,
+  "steps": [
+    {
+      "file": "server.js",
+      "line": 11,
+      "title": "El punto de entrada",
+      "description": "## El punto de entrada\n\n`npm start` (o `npm run dev`, que reinicia el servidor al guardar) ejecuta este archivo. El orden es:\n\n1. Carga las variables de entorno del `.env` (las que hacen falta están en `.env.example`).\n2. **Se conecta a MongoDB** (`MongoDBClient.connect()`).\n3. Si `SEED_ON_START=true`, carga los datos de prueba (tour 07).\n4. Recién con la conexión lista abre el puerto (`app.listen`).\n\nSi Mongo no responde, el `.catch` muestra el motivo y el proceso termina: una API sin base no puede funcionar.\n\nCódigo a Voluntad es una API REST: no tiene pantallas. El front (u otro cliente, como Postman) le manda pedidos HTTP y recibe JSON."
+    },
+    {
+      "file": "app.js",
+      "line": 20,
+      "title": "La app Express y sus middlewares",
+      "description": "## La app Express y sus middlewares\n\n`app.js` arma la aplicación sin levantarla. Cada petición pasa por estos middlewares **en este orden**:\n\n- `express.json()`: lee el body JSON.\n- `cors()`: permite que el front llame a la API desde otro dominio.\n- `morgan`: registra cada pedido en `access-AAAA-MM-DD.log`.\n- `router`: deriva el pedido a la sección que corresponde.\n- `NotFoundHandler`: si ninguna ruta respondió, arma un 404.\n- `ErrorHandler`: convierte cualquier error en una respuesta HTTP (lo vemos al final)."
+    },
+    {
+      "file": "src/routes/router.js",
+      "line": 37,
+      "title": "El mapa de secciones",
+      "description": "## El mapa de secciones\n\nCada recurso tiene su propio archivo de rutas:\n\n- `/colectivos` → organizaciones (y sus proyectos, anidados)\n- `/proyectos` → lecturas globales de proyectos\n- `/colaboradores` → personas que ayudan\n- `/habilidades` → catálogo de conocimientos\n- `/colaboraciones` → una colaboración por su id (anotarse y listar van anidados: `/proyectos/:id/colaboraciones` y `/colaboradores/:id/colaboraciones`)\n- `/mensajes` → mensajería interna (la bandeja de cada persona está en `/colaboradores/:id/mensajes`)\n- `/seed` → carga de datos de prueba\n- `/geoinformation` → caché de provincias y localidades\n- `/health` → para saber si el servidor está vivo (lo usa Render)\n\nSeguimos el camino de `/colectivos`."
+    },
+    {
+      "file": "src/routes/ColectivoRoute.js",
+      "line": 22,
+      "title": "Una ruta concreta",
+      "description": "## Una ruta concreta: POST /colectivos\n\nLa ruta es una cadena: primero `SchemaValidator(ColectivoSchema)` revisa el body y después el controller atiende el pedido.\n\nFijate que la función flecha **no lleva llaves**: devuelve lo que devuelve el controller (una promesa). Express 5 necesita esa promesa para mandar los errores al `ErrorHandler`. Con llaves y sin `return`, el error se pierde y se cae el proceso."
+    },
+    {
+      "file": "src/schemas/ColectivoSchema.js",
+      "line": 5,
+      "title": "La forma válida del pedido (Zod)",
+      "description": "## La forma válida del pedido (Zod)\n\nLos schemas de `src/schemas/` describen con **Zod** qué tiene que traer el body: campos obligatorios, tipos, largos y valores permitidos.\n\nLos valores permitidos (por ejemplo, los tipos de colectivo) salen de los enums del dominio (`src/domains/enums/`): así hay una sola lista para el dominio, la validación y la base.\n\n`ColectivoPatchSchema` es el mismo schema con todo opcional, para el PATCH."
+    },
+    {
+      "file": "src/middlewares/SchemaValidator.js",
+      "line": 4,
+      "title": "El filtro de entrada",
+      "description": "## El filtro de entrada\n\n`schema.parse` valida el body. Si algo no cumple, lanza un `ZodError` y el pedido no llega más adentro: el `ErrorHandler` responde **400** con el detalle de cada campo.\n\nSi es válido, deja el resultado (ya limpio: espacios recortados, tipos convertidos) en **`req.json`**. Los controllers leen de `req.json`, no de `req.body`."
+    },
+    {
+      "file": "src/controllers/ColectivoController.js",
+      "line": 20,
+      "title": "El controller: traduce HTTP",
+      "description": "## El controller: traduce HTTP\n\nToma los datos del pedido, llama al service y elige el código de respuesta (201 = creado).\n\nReglas de la capa:\n- **No decide reglas de negocio** ni arma errores: eso es del service.\n- **Siempre devuelve la promesa** (`return this.colectivoService...`), por el mismo motivo que la ruta."
+    },
+    {
+      "file": "src/services/ColectivoService.js",
+      "line": 38,
+      "title": "El service: acá viven las reglas",
+      "description": "## El service: acá viven las reglas\n\nEs la capa de negocio. Para crear un colectivo:\n\n1. Arma el objeto de dominio (`new Colectivo(...)`), que valida sus propios datos.\n2. Le pide al repositorio que lo guarde.\n3. Devuelve el **DTO** (lo que la API muestra).\n\nSi Mongo avisa que el nombre ya existe (error `11000`, por el índice único), lo traduce a un **409**.\n\nEl service no conoce Mongoose ni HTTP: recibe el repositorio por constructor y trabaja con promesas."
+    },
+    {
+      "file": "src/domains/Colectivo.js",
+      "line": 15,
+      "title": "El dominio: el molde del negocio",
+      "description": "## El dominio: el molde del negocio\n\nLas clases de `src/domains/` representan los conceptos del negocio y sus reglas, sin depender de Express ni de Mongo.\n\nSi un dato no cumple una regla, lanzan **`DomainError`**, que el `ErrorHandler` responde como 400."
+    },
+    {
+      "file": "src/repositories/ColectivoRepository.js",
+      "line": 24,
+      "title": "El repositorio: la única capa que habla con Mongo",
+      "description": "## El repositorio: la única capa que habla con Mongo\n\nConvierte el objeto de dominio en un documento (`new this.model(colectivo)`) y lo guarda (`save()`). Todos sus métodos devuelven promesas.\n\nSepararlo permite cambiar cómo se guardan los datos sin tocar las reglas, y probar los services con un repositorio falso (ver el tour 09)."
+    },
+    {
+      "file": "src/models/ColectivoModel.js",
+      "line": 21,
+      "title": "El model de Mongoose",
+      "description": "## El model de Mongoose\n\nDefine cómo se guarda un colectivo en la colección `colectivos`: tipos, campos obligatorios, el índice único de `nombre` y el campo `eliminado` (baja lógica).\n\n`loadClass(Colectivo)` le agrega a los documentos los métodos del dominio. El tour 05 profundiza en la persistencia."
+    },
+    {
+      "file": "src/services/ColectivoService.js",
+      "line": 11,
+      "title": "El DTO: lo que ve el cliente",
+      "description": "## El DTO: lo que ve el cliente\n\nEl service no devuelve el documento de Mongo tal cual: arma un objeto con los campos que la API quiere mostrar (`id`, sin `_id`, `__v` ni campos internos).\n\nAsí la base de datos no decide la forma de las respuestas."
+    },
+    {
+      "file": "src/middlewares/ErrorHandler.js",
+      "line": 5,
+      "title": "Qué pasa cuando algo falla",
+      "description": "## Qué pasa cuando algo falla\n\nCualquier error de cualquier capa termina acá y se convierte en una respuesta clara:\n\n- `ZodError` (body inválido) → **400** con el detalle de cada campo.\n- `DomainError` (regla del dominio) → **400**.\n- `AppError` (`NotFoundError` 404, `ConflictError` 409, `BadRequestError` 400) → su código.\n- Cualquier otro → **500** genérico, sin mostrar detalles internos.\n\n---\n\n**Resumen del viaje:** petición → router → validación (Zod) → controller → service → dominio → repositorio → Mongo → DTO → respuesta. Todos los flujos siguen este patrón.\n\nEl porqué de las decisiones más importantes está en el tour 10."
+    }
+  ],
+  "nextTour": "01 - Flujo: crear un proyecto"
+}

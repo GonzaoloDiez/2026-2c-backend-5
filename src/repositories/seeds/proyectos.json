@@ -1,0 +1,177 @@
+[
+  {
+    "titulo": "Sitio institucional",
+    "descripcion": "Página web del colectivo con React",
+    "colectivo": "Furgoneta",
+    "perfiles": [
+      {
+        "descripcion": "Desarrollo del frontend del sitio",
+        "habilidadesRequeridasCodigo": ["desarrollo_web_react"],
+        "habilidadesOpcionalesCodigo": [],
+        "tipoCompromiso": { "cantidad": 10, "tipo": "HORAS_SEMANALES" },
+        "modalidadesColaboracion": ["GRATUITA"]
+      }
+    ]
+  },
+  {
+    "titulo": "Mapa de murales",
+    "descripcion": "Mapa interactivo con los murales del colectivo en la ciudad",
+    "colectivo": "Furgoneta",
+    "perfiles": [
+      {
+        "descripcion": "Interfaz del mapa interactivo",
+        "habilidadesRequeridasCodigo": ["desarrollo_web_react"],
+        "habilidadesOpcionalesCodigo": ["node_js_backend"],
+        "tipoCompromiso": { "cantidad": 30, "tipo": "HORAS_TOTALES" },
+        "modalidadesColaboracion": ["GRATUITA"]
+      },
+      {
+        "descripcion": "API con la ubicación de los murales",
+        "habilidadesRequeridasCodigo": ["node_js_backend"],
+        "habilidadesOpcionalesCodigo": [],
+        "tipoCompromiso": { "cantidad": 30, "tipo": "HORAS_TOTALES" },
+        "modalidadesColaboracion": ["GRATUITA"]
+      }
+    ]
+  },
+  {
+    "titulo": "API de gestión",
+    "descripcion": "Backend para administrar la organización",
+    "colectivo": "Raíz",
+    "perfiles": [
+      {
+        "descripcion": "Backend de la API de gestión",
+        "habilidadesRequeridasCodigo": ["node_js_backend"],
+        "habilidadesOpcionalesCodigo": ["base_de_datos_sql"],
+        "tipoCompromiso": { "cantidad": 40, "tipo": "HORAS_TOTALES" },
+        "modalidadesColaboracion": ["GRATUITA", "INCENTIVO"]
+      },
+      {
+        "descripcion": "Diseño del modelo de datos",
+        "habilidadesRequeridasCodigo": ["base_de_datos_sql"],
+        "habilidadesOpcionalesCodigo": [],
+        "tipoCompromiso": { "cantidad": 40, "tipo": "HORAS_TOTALES" },
+        "modalidadesColaboracion": ["GRATUITA", "INCENTIVO"]
+      }
+    ]
+  },
+  {
+    "titulo": "Inventario de semillas",
+    "descripcion": "Registro del banco de semillas y de sus intercambios",
+    "colectivo": "Raíz",
+    "perfiles": [
+      {
+        "descripcion": "Base de datos del banco de semillas",
+        "habilidadesRequeridasCodigo": ["base_de_datos_sql"],
+        "habilidadesOpcionalesCodigo": ["analisis_de_datos"],
+        "tipoCompromiso": { "cantidad": 8, "tipo": "HORAS_MENSUALES" },
+        "modalidadesColaboracion": ["GRATUITA"]
+      }
+    ]
+  },
+  {
+    "titulo": "Plataforma de apoyo escolar",
+    "descripcion": "Turnos y seguimiento de las clases de apoyo",
+    "colectivo": "Enlace",
+    "perfiles": [
+      {
+        "descripcion": "Pantallas de turnos y seguimiento",
+        "habilidadesRequeridasCodigo": ["desarrollo_web_react"],
+        "habilidadesOpcionalesCodigo": [],
+        "tipoCompromiso": { "cantidad": 6, "tipo": "HORAS_SEMANALES" },
+        "modalidadesColaboracion": ["GRATUITA", "INCENTIVO"]
+      },
+      {
+        "descripcion": "Backend de turnos",
+        "habilidadesRequeridasCodigo": ["node_js_backend"],
+        "habilidadesOpcionalesCodigo": [],
+        "tipoCompromiso": { "cantidad": 6, "tipo": "HORAS_SEMANALES" },
+        "modalidadesColaboracion": ["GRATUITA", "INCENTIVO"]
+      }
+    ]
+  },
+  {
+    "titulo": "Reportes de asistencia",
+    "descripcion": "Inscripción a talleres y reportes de asistencia",
+    "colectivo": "Enlace",
+    "perfiles": [
+      {
+        "descripcion": "Reportes de asistencia a los talleres",
+        "habilidadesRequeridasCodigo": ["analisis_de_datos"],
+        "habilidadesOpcionalesCodigo": ["base_de_datos_sql"],
+        "tipoCompromiso": { "cantidad": 20, "tipo": "HORAS_TOTALES" },
+        "modalidadesColaboracion": ["GRATUITA"]
+      }
+    ]
+  },
+  {
+    "titulo": "Agenda de asambleas",
+    "descripcion": "Calendario público de reuniones y actas de la asamblea",
+    "colectivo": "Asamblea Parque Avellaneda",
+    "perfiles": [
+      {
+        "descripcion": "Calendario público de la asamblea",
+        "habilidadesRequeridasCodigo": ["desarrollo_web_react"],
+        "habilidadesOpcionalesCodigo": [],
+        "tipoCompromiso": { "cantidad": 4, "tipo": "HORAS_SEMANALES" },
+        "modalidadesColaboracion": ["GRATUITA"]
+      }
+    ]
+  },
+  {
+    "titulo": "Relevamiento de reclamos",
+    "descripcion": "Carga y seguimiento de los reclamos del barrio",
+    "colectivo": "Asamblea Parque Avellaneda",
+    "perfiles": [
+      {
+        "descripcion": "Backend de carga de reclamos",
+        "habilidadesRequeridasCodigo": ["node_js_backend"],
+        "habilidadesOpcionalesCodigo": ["base_de_datos_sql"],
+        "tipoCompromiso": { "cantidad": 60, "tipo": "HORAS_TOTALES" },
+        "modalidadesColaboracion": ["GRATUITA", "INCENTIVO"]
+      }
+    ]
+  },
+  {
+    "titulo": "Catálogo en línea",
+    "descripcion": "Buscador del catálogo compartido entre las bibliotecas",
+    "colectivo": "Red de Bibliotecas Populares",
+    "perfiles": [
+      {
+        "descripcion": "Servicio de búsqueda del catálogo",
+        "habilidadesRequeridasCodigo": ["node_js_backend"],
+        "habilidadesOpcionalesCodigo": ["base_de_datos_sql"],
+        "tipoCompromiso": { "cantidad": 15, "tipo": "HORAS_SEMANALES" },
+        "modalidadesColaboracion": ["INCENTIVO", "CONTRATACION"]
+      },
+      {
+        "descripcion": "Buscador web del catálogo",
+        "habilidadesRequeridasCodigo": ["desarrollo_web_react"],
+        "habilidadesOpcionalesCodigo": [],
+        "tipoCompromiso": { "cantidad": 15, "tipo": "HORAS_SEMANALES" },
+        "modalidadesColaboracion": ["INCENTIVO", "CONTRATACION"]
+      }
+    ]
+  },
+  {
+    "titulo": "Migración de préstamos",
+    "descripcion": "Pasar los registros de préstamos a una base relacional",
+    "colectivo": "Red de Bibliotecas Populares",
+    "perfiles": [
+      {
+        "descripcion": "Migración de los registros a la base relacional",
+        "habilidadesRequeridasCodigo": ["base_de_datos_sql"],
+        "habilidadesOpcionalesCodigo": [],
+        "tipoCompromiso": { "cantidad": 50, "tipo": "HORAS_TOTALES" },
+        "modalidadesColaboracion": ["CONTRATACION"]
+      },
+      {
+        "descripcion": "Despliegue de la nueva base en la nube",
+        "habilidadesRequeridasCodigo": ["despliegue_en_la_nube"],
+        "habilidadesOpcionalesCodigo": ["node_js_backend"],
+        "tipoCompromiso": { "cantidad": 50, "tipo": "HORAS_TOTALES" },
+        "modalidadesColaboracion": ["CONTRATACION"]
+      }
+    ]
+  }
+]

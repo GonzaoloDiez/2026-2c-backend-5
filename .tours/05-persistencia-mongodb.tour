@@ -1,0 +1,74 @@
+{
+  "$schema": "https://aka.ms/codetour-schema",
+  "title": "05 - Persistencia en MongoDB",
+  "description": "Cómo se guardan los datos: conexión, models de Mongoose, repositorios, baja lógica, índices, referencias entre colecciones y el patrón para modificar documentos.",
+  "steps": [
+    {
+      "file": "src/config/MongoDBClient.js",
+      "line": 4,
+      "title": "La conexión",
+      "description": "## La conexión\n\nLee la conexión de variables de entorno: `MONGODB_URI` (local o Atlas) y `MONGODB_DB_NAME`. La base se pasa como opción `dbName`, así la misma URI sirve para Atlas y para un Mongo local.\n\nSi falta una variable, la promesa se rechaza con un mensaje claro y `server.js` no levanta.\n\n⚠️ Hoy valida `MONGODB_URI` pero conecta con `MONGODB_URI_REM`: hay que tener las dos en el `.env` (o unificarlas)."
+    },
+    {
+      "file": "src/models/ColectivoModel.js",
+      "line": 8,
+      "title": "El schema de Mongoose",
+      "description": "## El schema de Mongoose\n\nCada model (`src/models/`) define tipos, campos obligatorios y valores permitidos. `unique: true` crea un **índice único**: es la base la que impide dos colectivos con el mismo nombre.\n\nLos enums se importan del dominio: una sola lista de valores para todas las capas."
+    },
+    {
+      "file": "src/models/ColectivoModel.js",
+      "line": 15,
+      "title": "Baja lógica",
+      "description": "## Baja lógica\n\nNada se borra de verdad: el DELETE marca `eliminado: true`. Así se conserva el historial (por ejemplo, las colaboraciones de un proyecto dado de baja)."
+    },
+    {
+      "file": "src/models/ColectivoModel.js",
+      "line": 21,
+      "title": "loadClass: documentos con métodos de dominio",
+      "description": "## loadClass: documentos con métodos de dominio\n\nLos documentos que devuelve Mongo traen los métodos de la clase del dominio (por ejemplo `setNombre` o `finalizar`).\n\nOjo: **no ejecuta el constructor** del dominio. Para crear, el service usa `new Colectivo(...)` (que valida) y el repositorio lo convierte en documento."
+    },
+    {
+      "file": "src/repositories/ColectivoRepository.js",
+      "line": 17,
+      "title": "Ids inválidos: null, no error",
+      "description": "## Ids inválidos: null, no error\n\nSi el id no es un ObjectId válido (por ejemplo `abc`), el repositorio devuelve `null` en vez de dejar que Mongoose tire un `CastError` (500). El service ve `null` y responde 404.\n\nCriterio del equipo: **los repositorios no lanzan errores, devuelven null**; el service decide."
+    },
+    {
+      "file": "src/repositories/ColectivoRepository.js",
+      "line": 14,
+      "title": "Las búsquedas ignoran los eliminados",
+      "description": "## Las búsquedas ignoran los eliminados\n\n`$ne: true` (\"distinto de true\") filtra los dados de baja e incluye documentos viejos que no tengan el campo."
+    },
+    {
+      "file": "src/repositories/ColectivoRepository.js",
+      "line": 42,
+      "title": "Opciones del update",
+      "description": "## Opciones del update\n\n- `returnDocument: 'after'`: devuelve el documento ya modificado.\n- `runValidators: true`: aplica las validaciones del schema, que en los updates vienen **apagadas** por defecto."
+    },
+    {
+      "file": "src/services/ColectivoService.js",
+      "line": 76,
+      "title": "Modificar: buscar, cambiar y guardar",
+      "description": "## Modificar: buscar, cambiar y guardar\n\nPara un PATCH el service busca el documento, aplica los cambios con los **setters del dominio** (que validan y normalizan) y lo guarda. `save()` manda a Mongo solo los campos que cambiaron."
+    },
+    {
+      "file": "src/services/ColectivoService.js",
+      "line": 48,
+      "title": "Del índice único al 409",
+      "description": "## Del índice único al 409\n\nCuando se viola un índice único, Mongo responde el error **11000**. El service lo traduce a `ConflictError` (409)."
+    },
+    {
+      "file": "src/models/ProyectoModel.js",
+      "line": 13,
+      "title": "Referencia o embebido",
+      "description": "## Referencia o embebido\n\n- **Referencia** (`ObjectId` + `ref`) cuando la otra entidad tiene vida propia: el colectivo de un proyecto.\n- **Embebido** cuando el dato pertenece al documento: el `tipoCompromiso`, la `ubicacion` de un colectivo, el `contacto` de un colaborador.\n- **Copia mínima** de datos que se leen siempre juntos: `habilidades` como `{ codigo, titulo }`."
+    },
+    {
+      "file": "src/container.js",
+      "line": 18,
+      "title": "Quién arma todo",
+      "description": "## Quién arma todo\n\n`container.js` crea los repositorios y se los pasa a los services por constructor (inyección de dependencias). Por eso los services no importan Mongoose y se pueden probar con repositorios falsos."
+    }
+  ],
+  "nextTour": "06 - Validación y manejo de errores"
+}

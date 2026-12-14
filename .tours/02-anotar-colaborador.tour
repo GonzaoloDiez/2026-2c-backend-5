@@ -1,0 +1,68 @@
+{
+  "$schema": "https://aka.ms/codetour-schema",
+  "title": "02 - Flujo: anotar un colaborador a un proyecto",
+  "description": "El acto central de la plataforma: una persona se anota a un proyecto y queda vinculada. Esto crea una colaboración, que forma su historial y hace visible su contacto para el colectivo.",
+  "steps": [
+    {
+      "file": "src/routes/ProyectoRoute.js",
+      "line": 36,
+      "title": "Anotarse crea una colaboración",
+      "description": "## Anotarse crea una colaboración\n\n`POST /proyectos/:proyectoId/colaboraciones` con `{ colaboradorId, anonima }` crea el vínculo entre una persona y un proyecto. El proyecto va en la URL: la colaboración es un subrecurso del proyecto.\n\nCon `GET` en la misma ruta se listan las colaboraciones del proyecto, y el historial de una persona está en `GET /colaboradores/:colaboradorId/colaboraciones`. Para ver, modificar o borrar una colaboración puntual se usa su id: `/colaboraciones/:id`."
+    },
+    {
+      "file": "src/controllers/ColaboracionController.js",
+      "line": 31,
+      "title": "El controller delega",
+      "description": "## El controller delega\n\nToma el `proyectoId` de la URL y el `colaboradorId` del body validado, y responde **201** con la colaboración creada."
+    },
+    {
+      "file": "src/services/ColaboracionService.js",
+      "line": 76,
+      "title": "Busca a los dos protagonistas",
+      "description": "## Busca a los dos protagonistas\n\nBusca el proyecto y el colaborador **en paralelo** (`Promise.all`). Si alguno no existe, **404**.\n\nUsa los **repositorios** (no los services): necesita las entidades con sus métodos de dominio, no los DTOs."
+    },
+    {
+      "file": "src/services/ColaboracionService.js",
+      "line": 83,
+      "title": "Las reglas para anotarse",
+      "description": "## Las reglas para anotarse\n\nLe pregunta al proyecto si acepta al colaborador:\n\n- Si el proyecto está **finalizado**, el dominio lanza `DomainError` → **400** \"El proyecto está cerrado\".\n- Si la persona no es apta para **ningún perfil** del proyecto → **400**."
+    },
+    {
+      "file": "src/domains/Proyecto.js",
+      "line": 27,
+      "title": "La regla vive en el dominio",
+      "description": "## La regla vive en el dominio\n\nEl proyecto sabe si puede recibir a alguien: primero mira su estado y después le pregunta a cada perfil si la persona es apta."
+    },
+    {
+      "file": "src/domains/Perfil.js",
+      "line": 36,
+      "title": "Al menos una habilidad",
+      "description": "## Apta para un perfil\n\nUn perfil acepta a quien tenga **todas** sus habilidades requeridas; las opcionales no hacen falta. Alcanza con ser apta para un perfil del proyecto. Las habilidades se comparan por código, no por objeto.\n\nEn la Entrega 1 alcanzaba con una sola de las habilidades del proyecto: con perfiles, la regla pasa a ser por perfil."
+    },
+    {
+      "file": "src/services/ColaboracionService.js",
+      "line": 96,
+      "title": "Qué se guarda",
+      "description": "## Qué se guarda\n\nSe guardan **referencias**: el proyecto, el colaborador y la fecha. Además una copia del `colectivo` del proyecto: un proyecto nunca cambia de colectivo, así que este dato no queda desactualizado y sirve para la regla del contacto."
+    },
+    {
+      "file": "src/models/ColaboracionModel.js",
+      "line": 32,
+      "title": "Nadie se anota dos veces",
+      "description": "## Nadie se anota dos veces\n\nUn **índice único** sobre `{ proyecto, colaborador }` lo garantiza en la base, incluso con dos pedidos al mismo tiempo. Si se repite, Mongo responde el error `11000` y el service lo traduce a **409**.\n\nEl índice es **parcial** (solo cuenta las colaboraciones no eliminadas): si alguien se da de baja, puede volver a anotarse."
+    },
+    {
+      "file": "src/repositories/ColaboracionRepository.js",
+      "line": 6,
+      "title": "Al leer, se completan los datos",
+      "description": "## Al leer, se completan los datos\n\nEn la base hay solo ids. Al leer, `populate` completa el proyecto (título y colectivo) y el colaborador (nombre y contacto)."
+    },
+    {
+      "file": "src/services/ColaboracionService.js",
+      "line": 23,
+      "title": "El contacto queda visible",
+      "description": "## El contacto queda visible\n\nEl enunciado dice que, al anotarse, el contacto de la persona queda visible para el colectivo. Por eso el DTO de la colaboración incluye `colaborador.contacto`.\n\n---\n\n**En resumen:** una persona elige un proyecto y se anota. El sistema confirma que los dos existan, que el proyecto siga abierto, que la persona sea apta para algún perfil y que no estuviera ya anotada; recién ahí registra el vínculo."
+    }
+  ],
+  "nextTour": "03 - Flujo: finalizar un proyecto"
+}

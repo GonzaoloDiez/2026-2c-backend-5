@@ -1,0 +1,56 @@
+{
+  "$schema": "https://aka.ms/codetour-schema",
+  "title": "07 - Datos de prueba: el seed",
+  "description": "Cómo se cargan los datos iniciales para probar la plataforma: una sola función (seedAll) que se puede correr de tres formas, archivos JSON y un orden que respeta las dependencias entre entidades.",
+  "steps": [
+    {
+      "file": "src/routes/SeedRoute.js",
+      "line": 7,
+      "title": "El endpoint del seed",
+      "description": "## El endpoint del seed\n\n`POST /seed` **borra los datos existentes** y carga los iniciales. Se puede correr las veces que haga falta: el resultado siempre es el mismo.\n\n⚠️ Hoy es público también en producción: cualquiera que lo llame borra los datos."
+    },
+    {
+      "file": "server.js",
+      "line": 16,
+      "title": "Tres formas de correrlo",
+      "description": "## Tres formas de correrlo\n\nLas tres llaman a la misma función, `seedAll`:\n\n- `POST /seed`: con el servidor andando (lo usa Postman).\n- `npm run seed` (`scripts/seed.js`): sin levantar el servidor, contra la base del `.env`.\n- `SEED_ON_START=true`: cada vez que arranca el servidor.\n\n⚠️ Con `npm run dev` el servidor se reinicia al guardar un archivo: con `SEED_ON_START=true` se recargan los datos en cada guardado y se pierde lo cargado a mano."
+    },
+    {
+      "file": "src/container.js",
+      "line": 54,
+      "title": "El orden importa",
+      "description": "## El orden importa\n\nhabilidades → colectivos → colaboradores → proyectos → colaboraciones. Cada paso espera al anterior (`.then`): los proyectos necesitan colectivos y habilidades, y las colaboraciones necesitan proyectos y colaboradores ya guardados."
+    },
+    {
+      "file": "src/repositories/seeds/proyectos.json",
+      "line": 5,
+      "title": "Los datos viven en JSON",
+      "description": "## Los datos viven en JSON\n\nCada entidad tiene su archivo en `src/repositories/seeds/`: 5 habilidades, 5 colectivos con 2 proyectos cada uno, 6 colaboradores y 12 colaboraciones.\n\nLas referencias se escriben **por nombre** (el colectivo \"Furgoneta\", la habilidad `desarrollo_web_react`): los ids los genera Mongo y cambian en cada seed. Por eso los títulos de proyecto y los nombres de colaborador tienen que ser únicos dentro del seed."
+    },
+    {
+      "file": "src/services/ProyectoService.js",
+      "line": 148,
+      "title": "Leer antes de borrar",
+      "description": "## Leer antes de borrar\n\nPrimero lee el JSON y resuelve cada colectivo por nombre. Si el archivo tiene un error o nombra algo que no existe, falla **sin borrar nada**."
+    },
+    {
+      "file": "src/services/ProyectoService.js",
+      "line": 168,
+      "title": "Reset y create",
+      "description": "## Reset y create\n\n`reset()` borra físicamente la colección (es lo único que borra de verdad). Después cada dato pasa por `create`, con las **mismas validaciones** que un pedido real."
+    },
+    {
+      "file": "src/services/ColaboracionService.js",
+      "line": 10,
+      "title": "Colaboraciones por nombre",
+      "description": "## Colaboraciones por nombre\n\nEl JSON nombra al proyecto por título y al colaborador por su nombre visible (nombre de fantasía, o nombre y apellido). El seed de colaboraciones también aplica las reglas de anotarse: si agregás una, el colaborador tiene que tener alguna habilidad del proyecto."
+    },
+    {
+      "file": "src/repositories/seeds/colaboraciones.json",
+      "line": 2,
+      "title": "Quién depende de estos datos",
+      "description": "## Quién depende de estos datos\n\n- **Jest**: los tests de `seed()` leen estos mismos JSON para saber qué esperar, así que no hay que tocarlos al cambiar los datos.\n- **Postman**: la carpeta de colaboraciones espera que Dami ya esté anotada en \"Sitio institucional\" y que Robert Daniro (que tiene React) no lo esté; la de colaboradores espera 6 colaboradores con Dami primera.\n\nSi cambiás el seed, corré la colección de Postman con el Runner."
+    }
+  ],
+  "nextTour": "08 - Habilidades y colaboradores"
+}

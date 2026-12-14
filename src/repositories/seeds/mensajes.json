@@ -1,0 +1,20 @@
+[
+  {
+    "proyecto": "Mapa de murales",
+    "perfil": "Interfaz del mapa interactivo",
+    "colaborador": "Dami",
+    "texto": "Hola Dami, buscamos a alguien con React para el mapa de murales. ¿Te interesa sumarte?"
+  },
+  {
+    "proyecto": "API de gestión",
+    "perfil": "Diseño del modelo de datos",
+    "colaborador": "Lucía Fernández",
+    "texto": "Hola Lucía, necesitamos ayuda con el modelo de datos de la API de gestión."
+  },
+  {
+    "proyecto": "Catálogo en línea",
+    "perfil": "Servicio de búsqueda del catálogo",
+    "colaborador": "Byte",
+    "texto": "Hola Byte, ¿nos darías una mano con el buscador del catálogo?"
+  }
+]

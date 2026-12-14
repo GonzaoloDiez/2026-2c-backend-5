@@ -1,0 +1,16 @@
+# El Dockerfile copia solo lo necesario; esto evita mandar al build lo pesado y los secretos.
+node_modules
+.git
+.env
+.env.*
+*.log
+*.bak
+.tours
+test
+*.md
+*.http
+*.postman_collection.json
+*.png
+Dockerfile
+.dockerignore
+render.yaml

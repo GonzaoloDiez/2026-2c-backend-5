@@ -1,0 +1,32 @@
+[
+  {
+    "nombre": "Furgoneta",
+    "descripcion": "Colectivo de arte urbano y muralismo",
+    "ubicacion": { "tipo": "CIUDAD_BARRIO", "texto": "La Plata" },
+    "tipo": "ASOCIACION_BARRIAL"
+  },
+  {
+    "nombre": "Raíz",
+    "descripcion": "Huerta comunitaria y agroecología",
+    "ubicacion": { "tipo": "CIUDAD_BARRIO", "texto": "Berisso" },
+    "tipo": "FUNDACION"
+  },
+  {
+    "nombre": "Enlace",
+    "descripcion": "Apoyo escolar y talleres para jóvenes",
+    "ubicacion": { "tipo": "CIUDAD_BARRIO", "texto": "Ensenada" },
+    "tipo": "ONG"
+  },
+  {
+    "nombre": "Asamblea Parque Avellaneda",
+    "descripcion": "Asamblea vecinal que organiza reclamos y actividades del barrio",
+    "ubicacion": { "tipo": "CABA", "texto": "CABA" },
+    "tipo": "ASAMBLEA"
+  },
+  {
+    "nombre": "Red de Bibliotecas Populares",
+    "descripcion": "Bibliotecas populares que comparten catálogo y préstamos",
+    "ubicacion": { "tipo": "PROVINCIA", "texto": "Córdoba" },
+    "tipo": "FUNDACION"
+  }
+]

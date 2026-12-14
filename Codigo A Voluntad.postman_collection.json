@@ -1,0 +1,4447 @@
+{
+	"info": {
+		"_postman_id": "7676b56f-b33e-40a8-8774-04404f833f18",
+		"name": "Codigo A Voluntad - API Completa",
+		"description": "Código a Voluntad es una plataforma que conecta colectivos (organizaciones con una causa) con personas colaboradoras que aportan trabajo de desarrollo de software.\n\nEsta colección agrupa todos los endpoints de la API REST del sistema. Todos usan la variable {{URL}}, que por defecto apunta a http://localhost:8081. En esta primera entrega los datos se mantienen en memoria.\n\nLas respuestas de error siguen la forma { status, message, timestamp }. Los códigos usados son 200 (OK), 201 (creado), 204 (sin contenido), 400 (datos inválidos o regla de negocio violada), 404 (no encontrado) y 409 (conflicto por duplicado).",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "56236956"
+	},
+	"item": [
+		{
+			"name": "Info de la API (raíz)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{URL}}/",
+					"host": [
+						"{{URL}}"
+					],
+					"path": [
+						""
+					]
+				},
+				"description": "Devuelve el estado de la API y la lista de recursos disponibles mediante:\n\nGET {{URL}}/\n\nTambién responde a HEAD / (lo usa el health check de Render)."
+			},
+			"response": []
+		},
+		{
+			"name": "Seed",
+			"item": [
+				{
+					"name": "Poblar TODAS las entidades",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+									"pm.test(\"Guarda el id del primer colectivo en colectivoId\", () => {",
+									"  const json = pm.response.json();",
+									"  pm.expect(json.colectivos).to.be.an(\"array\").that.is.not.empty;",
+									"  pm.collectionVariables.set(\"colectivoId\", json.colectivos[0].id);",
+									"  const proyecto = json.proyectos.find((p) => p.colectivoId === json.colectivos[0].id);",
+									"  pm.collectionVariables.set(\"proyectoId\", proyecto.id);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{URL}}/seed",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"seed"
+							]
+						},
+						"description": "Puebla todas las entidades en orden de dependencias (habilidades, colectivos, colaboradores, proyectos y colaboraciones) mediante:\n\nPOST {{URL}}/seed\n\nBorra los datos existentes, carga los datos iniciales y devuelve el dataset generado completo.\n\nGuarda el id del primer colectivo en la variable colectivoId.\n\nTambién guarda en proyectoId un proyecto de ese colectivo."
+					},
+					"response": []
+				}
+			],
+			"description": "El seed carga el sistema con datos de prueba consistentes para poder probarlo sin cargar todo a mano. Borra los datos existentes y vuelve a cargar los datos iniciales, por lo que se puede ejecutar las veces que haga falta sin duplicar datos.\n\nEsta carpeta tiene un único endpoint que puebla todas las entidades de una sola vez, respetando el orden de dependencias."
+		},
+		{
+			"name": "Colectivos",
+			"item": [
+				{
+					"name": "Proyectos",
+					"item": [
+						{
+							"name": "Listar proyectos del colectivo",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/colectivos/{{colectivoId}}/proyectos",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colectivos",
+										"{{colectivoId}}",
+										"proyectos"
+									]
+								},
+								"description": "Lista los proyectos del colectivo guardado en colectivoId mediante:\n\nGET {{URL}}/colectivos/{{colectivoId}}/proyectos\n\nResponde 404 si el colectivo no existe."
+							},
+							"response": []
+						},
+						{
+							"name": "Obtener proyecto específico",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/colectivos/{{colectivoId}}/proyectos/{{proyectoId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colectivos",
+										"{{colectivoId}}",
+										"proyectos",
+										"{{proyectoId}}"
+									]
+								},
+								"description": "Obtiene el detalle de un proyecto del colectivo, validando que le pertenezca, mediante:\n\nGET {{URL}}/colectivos/{{colectivoId}}/proyectos/{{proyectoId}}\n\nResponde 404 si el proyecto no existe o no pertenece al colectivo."
+							},
+							"response": []
+						},
+						{
+							"name": "Crear proyecto",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+											"pm.test(\"Guarda el id del proyecto creado en proyectoId\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.id).to.be.a(\"string\");",
+											"  pm.collectionVariables.set(\"proyectoId\", json.id);",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"Sistema de Gestión de Voluntarios\",\n    \"descripcion\": \"Plataforma para coordinar voluntariado\",\n    \"habilidadesCodigo\": [\n        \"desarrollo_web_react\",\n        \"node_js_backend\"\n    ],\n    \"tipoCompromiso\": {\n        \"cantidad\": 20,\n        \"tipo\": \"HORAS_TOTALES\"\n    },\n    \"modalidadesColaboracion\": [\n        \"GRATUITA\",\n        \"INCENTIVO\"\n    ]\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colectivos/{{colectivoId}}/proyectos",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colectivos",
+										"{{colectivoId}}",
+										"proyectos"
+									]
+								},
+								"description": "Crea un proyecto para el colectivo guardado en colectivoId mediante:\n\nPOST {{URL}}/colectivos/{{colectivoId}}/proyectos\nContent-Type: application/json\n\nCuerpo JSON\ntitulo: título del proyecto.\ndescripcion: descripción del proyecto.\nhabilidadesCodigo: lista de códigos de habilidades.\ntipoCompromiso.cantidad: cantidad del compromiso.\ntipoCompromiso.tipo: tipo de compromiso.\nmodalidadesColaboracion: lista de modalidades de colaboración.\n\nEl proyecto nace en estado VIGENTE. Responde 404 si el colectivo no existe y 400 si los datos son inválidos.\n\nGuarda el id del proyecto creado en la variable proyectoId."
+							},
+							"response": []
+						},
+						{
+							"name": "Actualizar proyecto (PUT)",
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"Proyecto Actualizado\",\n    \"descripcion\": \"Nueva descripción\",\n    \"habilidadesCodigo\": [\n        \"node_js_backend\"\n    ],\n    \"tipoCompromiso\": {\n        \"cantidad\": 30,\n        \"tipo\": \"HORAS_MENSUALES\"\n    },\n    \"modalidadesColaboracion\": [\n        \"INCENTIVO\"\n    ]\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colectivos/{{colectivoId}}/proyectos/{{proyectoId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colectivos",
+										"{{colectivoId}}",
+										"proyectos",
+										"{{proyectoId}}"
+									]
+								},
+								"description": "Reemplaza los datos de un proyecto del colectivo guardado en colectivoId mediante:\n\nPUT {{URL}}/colectivos/{{colectivoId}}/proyectos/{{proyectoId}}\nContent-Type: application/json\n\nCuerpo JSON\ntitulo: título del proyecto.\ndescripcion: descripción del proyecto.\nhabilidadesCodigo: lista de códigos de habilidades.\ntipoCompromiso.cantidad: cantidad del compromiso.\ntipoCompromiso.tipo: tipo de compromiso.\nmodalidadesColaboracion: lista de modalidades de colaboración.\n\nResponde 404 si el proyecto no existe o no pertenece al colectivo y 400 si los datos son inválidos."
+							},
+							"response": []
+						},
+						{
+							"name": "Finalizar proyecto (PATCH)",
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"estado\": \"FINALIZADO\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colectivos/{{colectivoId}}/proyectos/{{proyectoId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colectivos",
+										"{{colectivoId}}",
+										"proyectos",
+										"{{proyectoId}}"
+									]
+								},
+								"description": "Marca un proyecto como finalizado mediante:\n\nPATCH {{URL}}/colectivos/{{colectivoId}}/proyectos/{{proyectoId}}\nContent-Type: application/json\n\nCuerpo JSON\nestado: debe ser FINALIZADO (única transición permitida en esta entrega).\n\nUna vez finalizado, el proyecto no admite nuevas colaboraciones. Responde 400 si el estado es inválido o el proyecto ya estaba finalizado, y 404 si el proyecto no existe o no pertenece al colectivo."
+							},
+							"response": []
+						},
+						{
+							"name": "Eliminar proyecto (DELETE)",
+							"request": {
+								"method": "DELETE",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/colectivos/{{colectivoId}}/proyectos/{{proyectoId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colectivos",
+										"{{colectivoId}}",
+										"proyectos",
+										"{{proyectoId}}"
+									]
+								},
+								"description": "Elimina un proyecto del colectivo guardado en colectivoId mediante:\n\nDELETE {{URL}}/colectivos/{{colectivoId}}/proyectos/{{proyectoId}}\n\nResponde 204 si se eliminó y 404 si el proyecto no existe o no pertenece al colectivo."
+							},
+							"response": []
+						}
+					],
+					"description": "Un proyecto representa una iniciativa impulsada por un colectivo, con información propia y un ciclo de vida que permite organizar, dar seguimiento y registrar su estado hasta su finalización.\n\nEsta carpeta agrupa los endpoints para gestionar los proyectos de un colectivo específico. Permite listar todos sus proyectos, consultar el detalle de un proyecto, crear uno nuevo, actualizar sus datos, marcarlo como finalizado y eliminarlo. El id del colectivo se toma de la URL, no del cuerpo."
+				},
+				{
+					"name": "Listar colectivos",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{URL}}/colectivos",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"colectivos"
+							]
+						},
+						"description": "Lista todos los colectivos registrados mediante:\n\nGET {{URL}}/colectivos"
+					},
+					"response": []
+				},
+				{
+					"name": "Obtener colectivo por id",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{URL}}/colectivos/{{colectivoId}}",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"colectivos",
+								"{{colectivoId}}"
+							]
+						},
+						"description": "Obtiene un colectivo por su id mediante:\n\nGET {{URL}}/colectivos/{{colectivoId}}\n\nResponde 404 si el colectivo no existe."
+					},
+					"response": []
+				},
+				{
+					"name": "Crear colectivo",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+									"pm.test(\"Guarda el id del colectivo creado en colectivoId\", () => {",
+									"  const json = pm.response.json();",
+									"  pm.expect(json.id).to.be.a(\"string\");",
+									"  pm.collectionVariables.set(\"colectivoId\", json.id);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"nombre\": \"Nuevo Colectivo\",\n    \"descripcion\": \"Descripción del colectivo\",\n    \"ubicacion\": {\n        \"tipo\": \"CIUDAD_BARRIO\",\n        \"texto\": \"La Plata\"\n    },\n    \"tipo\": \"ASOCIACION_BARRIAL\"\n}"
+						},
+						"url": {
+							"raw": "{{URL}}/colectivos",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"colectivos"
+							]
+						},
+						"description": "Crea un colectivo mediante:\n\nPOST {{URL}}/colectivos\nContent-Type: application/json\n\nCuerpo JSON\nnombre: nombre del colectivo.\ndescripcion: descripción del colectivo.\nubicacion.tipo: tipo de ubicación.\nubicacion.texto: texto de la ubicación.\ntipo: tipo de colectivo.\n\nResponde 409 si ya existe un colectivo con ese nombre.\n\nGuarda el id del colectivo creado en la variable colectivoId."
+					},
+					"response": []
+				},
+				{
+					"name": "Actualizar colectivo (PUT)",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"nombre\": \"Colectivo Actualizado\",\n    \"descripcion\": \"Descripción actualizada\",\n    \"ubicacion\": {\n        \"tipo\": \"CIUDAD_BARRIO\",\n        \"texto\": \"La Plata\"\n    },\n    \"tipo\": \"ASOCIACION_BARRIAL\"\n}"
+						},
+						"url": {
+							"raw": "{{URL}}/colectivos/{{colectivoId}}",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"colectivos",
+								"{{colectivoId}}"
+							]
+						},
+						"description": "Reemplaza todos los datos de un colectivo mediante:\n\nPUT {{URL}}/colectivos/{{colectivoId}}\nContent-Type: application/json\n\nCuerpo JSON\nnombre: nombre del colectivo.\ndescripcion: descripción del colectivo.\nubicacion.tipo: tipo de ubicación.\nubicacion.texto: texto de la ubicación.\ntipo: tipo de colectivo.\n\nResponde 404 si el colectivo no existe."
+					},
+					"response": []
+				},
+				{
+					"name": "Actualizar colectivo (PATCH)",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"nombre\": \"Colectivo Modificado\"\n}"
+						},
+						"url": {
+							"raw": "{{URL}}/colectivos/{{colectivoId}}",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"colectivos",
+								"{{colectivoId}}"
+							]
+						},
+						"description": "Modifica parcialmente un colectivo, enviando solo los campos a cambiar, mediante:\n\nPATCH {{URL}}/colectivos/{{colectivoId}}\nContent-Type: application/json\n\nCuerpo JSON\nnombre: nuevo nombre del colectivo (opcional).\ndescripcion: nueva descripción (opcional).\nubicacion: nueva ubicación (opcional).\ntipo: nuevo tipo (opcional).\n\nResponde 404 si el colectivo no existe."
+					},
+					"response": []
+				},
+				{
+					"name": "Eliminar colectivo",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{URL}}/colectivos/{{colectivoId}}",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"colectivos",
+								"{{colectivoId}}"
+							]
+						},
+						"description": "Da de baja un colectivo mediante:\n\nDELETE {{URL}}/colectivos/{{colectivoId}}\n\nEs una baja lógica: el colectivo queda marcado como eliminado y deja de aparecer en los listados y búsquedas. Responde 204 si se dio de baja y 404 si no existe o ya estaba dado de baja."
+					},
+					"response": []
+				}
+			],
+			"description": "Un colectivo es una organización que lleva adelante una causa y que puede publicar proyectos para recibir colaboraciones. Se describe con un nombre, una descripción, una ubicación opcional y un tipo (asociación barrial, fundación, ONG o asamblea).\n\nEsta carpeta agrupa los endpoints para gestionar colectivos. Permite listar todos los colectivos, consultar uno por su id, crear uno nuevo, reemplazar sus datos, modificarlos parcialmente y eliminarlos. La subcarpeta Proyectos gestiona los proyectos de cada colectivo.\n\nLos ids de los colectivos los genera MongoDB, así que los requests usan la variable colectivoId: la completa el seed (con el primer colectivo) y Crear colectivo (con el recién creado)."
+		},
+		{
+			"name": "Proyectos (global)",
+			"item": [
+				{
+					"name": "Listar todos los proyectos",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Guarda el id del primer proyecto en proyectoId\", () => {",
+									"  const json = pm.response.json();",
+									"  pm.expect(json).to.be.an(\"array\").that.is.not.empty;",
+									"  pm.collectionVariables.set(\"proyectoId\", json[0].id);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{URL}}/proyectos",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"proyectos"
+							]
+						},
+						"description": "Lista todos los proyectos de la plataforma mediante:\n\nGET {{URL}}/proyectos\n\nGuarda el id del primer proyecto en la variable proyectoId."
+					},
+					"response": []
+				},
+				{
+					"name": "Obtener proyecto por id",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{URL}}/proyectos/{{proyectoId}}",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"proyectos",
+								"{{proyectoId}}"
+							]
+						},
+						"description": "Obtiene un proyecto por su id global mediante:\n\nGET {{URL}}/proyectos/{{proyectoId}}\n\nResponde 404 si el proyecto no existe."
+					},
+					"response": []
+				}
+			],
+			"description": "Los proyectos globales permiten recorrer y consultar los proyectos de toda la plataforma, sin importar a qué colectivo pertenecen. A diferencia de los proyectos anidados en un colectivo, acá la intención es la búsqueda transversal.\n\nEsta carpeta agrupa los endpoints de solo lectura de proyectos. Permite listar todos los proyectos existentes y consultar un proyecto por su id. La creación y modificación de proyectos se hacen desde el colectivo correspondiente."
+		},
+		{
+			"name": "Habilidades",
+			"item": [
+				{
+					"name": "Tests CRUD",
+					"item": [
+						{
+							"name": "0. Preparar datos (seed)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+											"pm.test(\"El seed deja 5 habilidades\", () => pm.expect(pm.response.json().habilidades).to.have.lengthOf(5));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/seed",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"seed"
+									]
+								},
+								"description": "Reinicia las habilidades con el seed (5 habilidades). Corré esta carpeta en orden con el Runner."
+							},
+							"response": []
+						},
+						{
+							"name": "1. Crear habilidad",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+											"pm.test(\"Genera el código normalizado a partir del título\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.codigo).to.eql(\"diseno_ux_ui\");",
+											"  pm.expect(json.titulo).to.eql(\"Diseño UX/UI\");",
+											"  pm.expect(json.descripcion).to.eql(\"Diseño de interfaces y experiencia de usuario\");",
+											"  pm.collectionVariables.set(\"habilidadCodigo\", json.codigo);",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"Diseño UX/UI\",\n    \"descripcion\": \"Diseño de interfaces y experiencia de usuario\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades"
+									]
+								},
+								"description": "POST {{URL}}/habilidades. El código se deriva del título (sin tildes, snake_case)."
+							},
+							"response": []
+						},
+						{
+							"name": "2. Crear habilidad (recorta espacios)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+											"pm.test(\"Aplica trim a título y descripción\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.codigo).to.eql(\"testing_automatizado\");",
+											"  pm.expect(json.titulo).to.eql(\"Testing Automatizado\");",
+											"  pm.expect(json.descripcion).to.eql(\"Pruebas unitarias e integración\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"   Testing Automatizado   \",\n    \"descripcion\": \"   Pruebas unitarias e integración   \"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades"
+									]
+								},
+								"description": "Los espacios al inicio y al final se descartan."
+							},
+							"response": []
+						},
+						{
+							"name": "3. Obtener habilidad por código",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+											"pm.test(\"Devuelve la habilidad creada\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.codigo).to.eql(pm.collectionVariables.get(\"habilidadCodigo\"));",
+											"  pm.expect(json).to.have.all.keys(\"codigo\", \"titulo\", \"descripcion\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/habilidades/{{habilidadCodigo}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades",
+										"{{habilidadCodigo}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "4. Listar habilidades",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+											"pm.test(\"Incluye las habilidades del seed y las creadas (7)\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json).to.be.an(\"array\").with.lengthOf(7);",
+											"  pm.expect(json.map((h) => h.codigo)).to.include.members([\"desarrollo_web_react\", \"diseno_ux_ui\", \"testing_automatizado\"]);",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/habilidades",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "5. Reemplazar habilidad (PUT)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+											"pm.test(\"Reemplaza título y descripción\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.titulo).to.eql(\"Diseño de Interfaces\");",
+											"  pm.expect(json.descripcion).to.eql(\"Prototipado y diseño visual\");",
+											"});",
+											"pm.test(\"El código se conserva (es el identificador)\", () => {",
+											"  pm.expect(pm.response.json().codigo).to.eql(pm.collectionVariables.get(\"habilidadCodigo\"));",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"Diseño de Interfaces\",\n    \"descripcion\": \"Prototipado y diseño visual\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades/{{habilidadCodigo}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades",
+										"{{habilidadCodigo}}"
+									]
+								},
+								"description": "PUT requiere titulo y descripcion. El código no cambia aunque cambie el título."
+							},
+							"response": []
+						},
+						{
+							"name": "6. Modificar habilidad (PATCH) solo descripción",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+											"pm.test(\"Cambia la descripción y mantiene el título\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.descripcion).to.eql(\"Solo cambia la descripción\");",
+											"  pm.expect(json.titulo).to.eql(\"Diseño de Interfaces\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"descripcion\": \"Solo cambia la descripción\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades/{{habilidadCodigo}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades",
+										"{{habilidadCodigo}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "7. Modificar habilidad (PATCH) solo título",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+											"pm.test(\"Cambia el título y mantiene la descripción\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.titulo).to.eql(\"Diseño Visual\");",
+											"  pm.expect(json.descripcion).to.eql(\"Solo cambia la descripción\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"Diseño Visual\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades/{{habilidadCodigo}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades",
+										"{{habilidadCodigo}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "8. Eliminar habilidad",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "DELETE",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/habilidades/{{habilidadCodigo}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades",
+										"{{habilidadCodigo}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "9. Obtener habilidad eliminada (404)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"No se encontró una habilidad\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/habilidades/{{habilidadCodigo}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades",
+										"{{habilidadCodigo}}"
+									]
+								}
+							},
+							"response": []
+						}
+					],
+					"description": "Flujo completo en orden: seed, crear, obtener, listar, PUT, PATCH, eliminar y verificar el 404. Se ejecuta con el Runner (los pasos comparten variables de colección). Cada request incluye tests (pm.test)."
+				},
+				{
+					"name": "Tests de errores",
+					"item": [
+						{
+							"name": "0. Preparar datos (seed)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+											"pm.test(\"El seed deja 5 habilidades\", () => pm.expect(pm.response.json().habilidades).to.have.lengthOf(5));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/seed",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"seed"
+									]
+								},
+								"description": "Reinicia las habilidades con el seed para partir de un estado conocido."
+							},
+							"response": []
+						},
+						{
+							"name": "POST sin título",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'titulo'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"titulo\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"obligatorio\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"descripcion\": \"Falta el título\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST sin descripción",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'descripcion'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"descripcion\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"obligatoria\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"Sin descripcion\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST body vacío",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'titulo'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"titulo\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST título en blanco",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'titulo'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"titulo\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"obligatorio\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"    \",\n    \"descripcion\": \"x\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST descripción en blanco",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'descripcion'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"descripcion\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"obligatoria\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"Algo\",\n    \"descripcion\": \"    \"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST título solo con símbolos",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'titulo'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"titulo\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"al menos una letra o un número\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"!!!\",\n    \"descripcion\": \"x\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades"
+									]
+								},
+								"description": "Un título así generaría un código vacío."
+							},
+							"response": []
+						},
+						{
+							"name": "POST título con tipo inválido",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'titulo'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"titulo\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"texto\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": 123,\n    \"descripcion\": \"x\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST título demasiado largo",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'titulo'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"titulo\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"100\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n    \"descripcion\": \"x\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST descripción demasiado larga",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'descripcion'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"descripcion\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"500\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"Largo\",\n    \"descripcion\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST duplicada (mismo título)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Ya existe una habilidad con el código 'node_js_backend'\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"Node.js Backend\",\n    \"descripcion\": \"Ya existe en el seed\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST duplicada (otro texto, mismo código)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"node_js_backend\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"  NODE js   backend \",\n    \"descripcion\": \"Normaliza al mismo código\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades"
+									]
+								},
+								"description": "Distinto formato de título pero igual código normalizado."
+							},
+							"response": []
+						},
+						{
+							"name": "GET habilidad inexistente",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"No se encontró una habilidad con el código 'no_existe'\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/habilidades/no_existe",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades",
+										"no_existe"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PUT sin descripción",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'descripcion'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"descripcion\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"Node.js Backend\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades/node_js_backend",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades",
+										"node_js_backend"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PUT sin título",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'titulo'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"titulo\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"descripcion\": \"Solo descripción\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades/node_js_backend",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades",
+										"node_js_backend"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PUT título inválido",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'titulo'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"titulo\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"\",\n    \"descripcion\": \"x\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades/node_js_backend",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades",
+										"node_js_backend"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PUT habilidad inexistente",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"No se encontró una habilidad\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"Lo que sea\",\n    \"descripcion\": \"Lo que sea\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades/no_existe",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades",
+										"no_existe"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PATCH body vacío",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"al menos un campo\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades/node_js_backend",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades",
+										"node_js_backend"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PATCH título en blanco",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'titulo'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"titulo\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"titulo\": \"   \"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades/node_js_backend",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades",
+										"node_js_backend"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PATCH descripción en blanco",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'descripcion'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"descripcion\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"descripcion\": \"\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades/node_js_backend",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades",
+										"node_js_backend"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PATCH habilidad inexistente",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"No se encontró una habilidad\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"descripcion\": \"x\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/habilidades/no_existe",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades",
+										"no_existe"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "DELETE habilidad inexistente",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"No se encontró una habilidad\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "DELETE",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/habilidades/no_existe",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"habilidades",
+										"no_existe"
+									]
+								}
+							},
+							"response": []
+						}
+					],
+					"description": "Casos de falla: validaciones del schema (400), duplicados (409) e inexistentes (404) para cada endpoint. Cada request incluye tests (pm.test)."
+				}
+			],
+			"description": "Una habilidad representa un conocimiento de desarrollo que un proyecto puede requerir y que un colaborador puede poseer. Se define con un título y una descripción, y su código único se genera normalizando el título en snake_case. Las habilidades las precarga el equipo administrativo.\n\nEsta carpeta agrupa los endpoints para consultar y crear habilidades. Permite listar todas las habilidades, consultar una por su código y crear una nueva."
+		},
+		{
+			"name": "Colaboradores",
+			"item": [
+				{
+					"name": "Tests CRUD",
+					"item": [
+						{
+							"name": "0. Preparar datos (seed)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+											"pm.test(\"El seed deja 5 habilidades\", () => pm.expect(pm.response.json().habilidades).to.have.lengthOf(5));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/seed",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"seed"
+									]
+								},
+								"description": "Los colaboradores referencian habilidades por código, así que primero se siembran las habilidades."
+							},
+							"response": []
+						},
+						{
+							"name": "0b. Preparar datos (seed colaboradores)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"exec": [
+											"pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+											"pm.test(\"El seed deja 6 colaboradores\", () => pm.expect(pm.response.json().colaboradores).to.have.lengthOf(6));"
+										],
+										"type": "text/javascript",
+										"packages": {},
+										"requests": {}
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/seed",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"seed"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "1. Crear con nombre de fantasía",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+											"pm.test(\"Crea el colaborador normalizando los datos\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.id).to.be.a(\"string\");",
+											"  pm.expect(json.nombreFantasia).to.eql(\"Pixel\");",
+											"  pm.expect(json.pronombres).to.eql([\"ELLA\", \"ELLE\"]);",
+											"  pm.expect(json.contacto.mail).to.eql(\"pixel@codigoavoluntad.org\");",
+											"  pm.expect(json.habilidades.map((h) => h.codigo)).to.have.members([\"desarrollo_web_react\", \"node_js_backend\"]);",
+											"  pm.collectionVariables.set(\"colaboradorId\", json.id);",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": \"  Pixel  \",\n    \"presentacion\": \"Frontend y diseño\",\n    \"pronombres\": [\n        \"ELLA\",\n        \"ELLE\",\n        \"ELLA\"\n    ],\n    \"contacto\": {\n        \"mail\": \"pixel@codigoavoluntad.org\",\n        \"numeroTelefono\": \"+54 11 5555-1234\"\n    },\n    \"habilidadesCodigo\": [\n        \"desarrollo_web_react\",\n        \"node_js_backend\",\n        \"node_js_backend\"\n    ]\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								},
+								"description": "Se identifica con nombreFantasia. Los pronombres y habilidades duplicados se descartan."
+							},
+							"response": []
+						},
+						{
+							"name": "2. Crear con nombre y apellido",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+											"pm.test(\"Se identifica con nombre y apellido\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.nombre).to.eql(\"Ada\");",
+											"  pm.expect(json.apellido).to.eql(\"Lovelace\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombre\": \"Ada\",\n    \"apellido\": \"Lovelace\",\n    \"habilidadesCodigo\": [\n        \"base_de_datos_sql\"\n    ]\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "3. Crear con usuario de git",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+											"pm.test(\"Se identifica solo con el perfil de git\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.urlPerfilGit).to.eql(\"https://github.com/octocat\");",
+											"  pm.expect(json.habilidades).to.eql([]);",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"urlPerfilGit\": \"https://github.com/octocat\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "4. Obtener colaborador por id",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+											"pm.test(\"Devuelve el colaborador creado\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.id).to.eql(pm.collectionVariables.get(\"colaboradorId\"));",
+											"  pm.expect(json.nombreFantasia).to.eql(\"Pixel\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/colaboradores/{{colaboradorId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"{{colaboradorId}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "5. Listar colaboradores",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"exec": [
+											"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+											"pm.test(\"Incluye los 6 del seed y los 3 creados\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json).to.be.an(\"array\").with.lengthOf(9);",
+											"  pm.expect(json.map((c) => c.id)).to.include(pm.collectionVariables.get(\"colaboradorId\"));",
+											"});"
+										],
+										"type": "text/javascript",
+										"packages": {},
+										"requests": {}
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "6. Reemplazar colaborador (PUT)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+											"pm.test(\"Reemplaza todos los datos\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.id).to.eql(pm.collectionVariables.get(\"colaboradorId\"));",
+											"  pm.expect(json.nombre).to.eql(\"Grace\");",
+											"  pm.expect(json.apellido).to.eql(\"Hopper\");",
+											"  pm.expect(json.presentacion).to.eql(\"Compiladores\");",
+											"  pm.expect(json.habilidades.map((h) => h.codigo)).to.eql([\"base_de_datos_sql\"]);",
+											"});",
+											"pm.test(\"Lo no enviado en el PUT queda vacío\", () => {",
+											"  pm.expect(pm.response.json().nombreFantasia).to.be.oneOf([null, undefined]);",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombre\": \"Grace\",\n    \"apellido\": \"Hopper\",\n    \"pronombres\": [\n        \"ELLA\"\n    ],\n    \"presentacion\": \"Compiladores\",\n    \"contacto\": {\n        \"mail\": \"grace@codigoavoluntad.org\"\n    },\n    \"habilidadesCodigo\": [\n        \"base_de_datos_sql\"\n    ]\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores/{{colaboradorId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"{{colaboradorId}}"
+									]
+								},
+								"description": "PUT reemplaza el recurso completo: lo que no se envía se descarta."
+							},
+							"response": []
+						},
+						{
+							"name": "7. Modificar colaborador (PATCH) presentación",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+											"pm.test(\"Cambia solo la presentación\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.presentacion).to.eql(\"Pionera de la programación\");",
+											"  pm.expect(json.nombre).to.eql(\"Grace\");",
+											"  pm.expect(json.pronombres).to.eql([\"ELLA\"]);",
+											"  pm.expect(json.habilidades).to.have.lengthOf(1);",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"presentacion\": \"Pionera de la programación\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores/{{colaboradorId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"{{colaboradorId}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "8. Modificar colaborador (PATCH) habilidades",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+											"pm.test(\"Reemplaza la lista de habilidades\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.habilidades.map((h) => h.codigo)).to.have.members([\"desarrollo_web_react\", \"node_js_backend\"]);",
+											"  pm.expect(json.presentacion).to.eql(\"Pionera de la programación\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"habilidadesCodigo\": [\n        \"desarrollo_web_react\",\n        \"node_js_backend\"\n    ]\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores/{{colaboradorId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"{{colaboradorId}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "9. Modificar colaborador (PATCH) agrega nombre de fantasía",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+											"pm.test(\"Suma nombre de fantasía y perfil de git\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.nombreFantasia).to.eql(\"Amazing Grace\");",
+											"  pm.expect(json.urlPerfilGit).to.eql(\"https://github.com/ghopper\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": \"Amazing Grace\",\n    \"urlPerfilGit\": \"https://github.com/ghopper\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores/{{colaboradorId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"{{colaboradorId}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "10. Eliminar colaborador",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "DELETE",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/colaboradores/{{colaboradorId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"{{colaboradorId}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "11. Obtener colaborador eliminado (404)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"No se encontró un colaborador\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/colaboradores/{{colaboradorId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"{{colaboradorId}}"
+									]
+								}
+							},
+							"response": []
+						}
+					],
+					"description": "Flujo completo en orden: seed, crear con cada forma de identificación, obtener, listar, PUT, PATCH, eliminar y verificar el 404. Se ejecuta con el Runner (los pasos comparten variables de colección). Cada request incluye tests (pm.test)."
+				},
+				{
+					"name": "Tests de errores",
+					"item": [
+						{
+							"name": "0. Preparar datos (seed habilidades)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+											"pm.test(\"El seed deja 5 habilidades\", () => pm.expect(pm.response.json().habilidades).to.have.lengthOf(5));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/seed",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"seed"
+									]
+								},
+								"description": "Reinicia todos los datos con el seed para partir de un estado conocido."
+							},
+							"response": []
+						},
+						{
+							"name": "0b. Preparar datos (seed colaboradores)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+											"pm.test(\"El seed deja 6 colaboradores y guarda el primero en colaboradorId\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.colaboradores).to.have.lengthOf(6);",
+											"  pm.collectionVariables.set(\"colaboradorId\", json.colaboradores[0].id);",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/seed",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"seed"
+									]
+								},
+								"description": "Guarda el id del primer colaborador del seed en la variable colaboradorId: los PUT y PATCH de esta carpeta lo usan."
+							},
+							"response": []
+						},
+						{
+							"name": "POST body vacío (sin identificación)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"debe identificarse\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST sin identificación (solo presentación)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"debe identificarse\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"presentacion\": \"Hola\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST solo nombre (falta apellido)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'apellido'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"apellido\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"juntos\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombre\": \"David\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST solo apellido (falta nombre)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'nombre'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"nombre\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"juntos\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"apellido\": \"Grohl\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST identificación en blanco",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"debe identificarse\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": \"   \",\n    \"urlPerfilGit\": \"\",\n    \"nombre\": \" \",\n    \"apellido\": \"\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								},
+								"description": "Strings vacíos o en blanco cuentan como no informados."
+							},
+							"response": []
+						},
+						{
+							"name": "POST urlPerfilGit que no es URL",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'urlPerfilGit'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"urlPerfilGit\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"urlPerfilGit\": \"octocat\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST urlPerfilGit con protocolo no permitido",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'urlPerfilGit'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"urlPerfilGit\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"urlPerfilGit\": \"ftp://github.com/octocat\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST nombreFantasia con tipo inválido",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'nombreFantasia'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"nombreFantasia\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": 123\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST nombreFantasia demasiado largo",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'nombreFantasia'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"nombreFantasia\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"50\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST presentación demasiado larga",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'presentacion'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"presentacion\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"500\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": \"Largo\",\n    \"presentacion\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST pronombre inválido",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'pronombres.1'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"pronombres.1\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"pronombre\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": \"Pron\",\n    \"pronombres\": [\n        \"EL\",\n        \"XX\"\n    ]\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST pronombres no es array",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'pronombres'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"pronombres\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": \"Pron\",\n    \"pronombres\": \"ELLA\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST mail inválido",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'contacto.mail'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"contacto.mail\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"mail\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": \"Mail\",\n    \"contacto\": {\n        \"mail\": \"no-es-un-mail\"\n    }\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST teléfono inválido",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'contacto.numeroTelefono'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"contacto.numeroTelefono\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"teléfono\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": \"Tel\",\n    \"contacto\": {\n        \"numeroTelefono\": \"abc\"\n    }\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST contacto vacío",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'contacto'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"contacto\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"al menos un mail\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": \"Cont\",\n    \"contacto\": {}\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST habilidadesCodigo no es array",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'habilidadesCodigo'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"habilidadesCodigo\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": \"Hab\",\n    \"habilidadesCodigo\": \"node_js_backend\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST habilidadesCodigo con código vacío",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'habilidadesCodigo.0'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"habilidadesCodigo.0\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"vacío\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": \"Hab\",\n    \"habilidadesCodigo\": [\n        \"\"\n    ]\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "POST habilidad inexistente",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"No existe una habilidad con el código 'no_existe'\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": \"Hab\",\n    \"habilidadesCodigo\": [\n        \"no_existe\"\n    ]\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores"
+									]
+								},
+								"description": "La forma es válida pero el service no encuentra la habilidad: 400 de regla de negocio."
+							},
+							"response": []
+						},
+						{
+							"name": "GET colaborador inexistente",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"No se encontró un colaborador con el id '9999'\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/colaboradores/9999",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"9999"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "GET con id no numérico",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"No se encontró un colaborador\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/colaboradores/abc",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"abc"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PUT sin identificación",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"debe identificarse\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"presentacion\": \"Sin identificar\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores/{{colaboradorId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"{{colaboradorId}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PUT solo nombre",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'apellido'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"apellido\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"juntos\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombre\": \"David\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores/{{colaboradorId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"{{colaboradorId}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PUT mail inválido",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'contacto.mail'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"contacto.mail\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": \"Dami\",\n    \"contacto\": {\n        \"mail\": \"x\"\n    }\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores/{{colaboradorId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"{{colaboradorId}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PUT pronombre inválido",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'pronombres.0'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"pronombres.0\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": \"Dami\",\n    \"pronombres\": [\n        \"XX\"\n    ]\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores/{{colaboradorId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"{{colaboradorId}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PUT habilidad inexistente",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"No existe una habilidad con el código 'no_existe'\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": \"Dami\",\n    \"habilidadesCodigo\": [\n        \"no_existe\"\n    ]\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores/{{colaboradorId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"{{colaboradorId}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PUT colaborador inexistente",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"No se encontró un colaborador\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"nombreFantasia\": \"Fantasma\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores/9999",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"9999"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PATCH body vacío",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details explica el motivo\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details.some((d) => d.message.includes(\"al menos un campo\"))).to.be.true;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores/{{colaboradorId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"{{colaboradorId}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PATCH mail inválido",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'contacto.mail'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"contacto.mail\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"contacto\": {\n        \"mail\": \"x\"\n    }\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores/{{colaboradorId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"{{colaboradorId}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PATCH urlPerfilGit inválida",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'urlPerfilGit'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"urlPerfilGit\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"urlPerfilGit\": \"no-url\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores/{{colaboradorId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"{{colaboradorId}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PATCH pronombres inválidos",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"Los datos enviados no son válidos\");",
+											"});",
+											"pm.test(\"details señala el campo 'pronombres.0'\", () => {",
+											"  const { details } = pm.response.json();",
+											"  pm.expect(details).to.be.an(\"array\").that.is.not.empty;",
+											"  pm.expect(details.map((d) => d.path.join(\".\"))).to.include(\"pronombres.0\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"pronombres\": [\n        \"XX\"\n    ]\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores/{{colaboradorId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"{{colaboradorId}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PATCH habilidad inexistente",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"No existe una habilidad con el código 'no_existe'\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"habilidadesCodigo\": [\n        \"no_existe\"\n    ]\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores/{{colaboradorId}}",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"{{colaboradorId}}"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PATCH colaborador inexistente",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"No se encontró un colaborador\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"presentacion\": \"x\"\n}"
+								},
+								"url": {
+									"raw": "{{URL}}/colaboradores/9999",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"9999"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "DELETE colaborador inexistente",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+											"pm.test(\"Respuesta de error con status 'fail' y timestamp\", () => {",
+											"  const json = pm.response.json();",
+											"  pm.expect(json.status).to.eql(\"fail\");",
+											"  pm.expect(json.timestamp).to.be.a(\"string\");",
+											"  pm.expect(json.message).to.include(\"No se encontró un colaborador\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "DELETE",
+								"header": [],
+								"url": {
+									"raw": "{{URL}}/colaboradores/9999",
+									"host": [
+										"{{URL}}"
+									],
+									"path": [
+										"colaboradores",
+										"9999"
+									]
+								}
+							},
+							"response": []
+						}
+					],
+					"description": "Casos de falla: identificación inválida, campos mal formados (400), habilidades inexistentes (400) e ids inexistentes (404) para cada endpoint. Cada request incluye tests (pm.test)."
+				}
+			],
+			"description": "Un colaborador es una persona del ámbito del desarrollo que ofrece sus conocimientos. Puede identificarse con un nombre de fantasía, un perfil de Git o su nombre y apellido, y lista las habilidades que posee, además de datos opcionales como pronombres, presentación y contacto.\n\nEsta carpeta agrupa los endpoints para consultar y crear colaboradores. Permite listar todos los colaboradores, consultar uno por su id y crear uno nuevo."
+		},
+		{
+			"name": "Colaboraciones",
+			"item": [
+				{
+					"name": "0. Preparar datos (seed)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+									"pm.test(\"Guarda los ids para las colaboraciones\", () => {",
+									"  const json = pm.response.json();",
+									"  const proyecto = json.proyectos.find((p) => p.titulo === \"Sitio institucional\");",
+									"  const robert = json.colaboradores.find((c) => c.nombre === \"Robert\");",
+									"  const dami = json.colaboradores.find((c) => c.nombreFantasia === \"Dami\");",
+									"  pm.collectionVariables.set(\"proyectoId\", proyecto.id);",
+									"  pm.collectionVariables.set(\"colaboradorId\", robert.id);",
+									"  pm.collectionVariables.set(\"colaboradorAnotadoId\", dami.id);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{URL}}/seed",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"seed"
+							]
+						},
+						"description": "Reinicia los datos y guarda los ids que usa esta carpeta: proyectoId (Sitio institucional), colaboradorId (Robert, para anotarse) y colaboradorAnotadoId (Dami, que el seed ya anotó en ese proyecto). Corré esta carpeta en orden con el Runner."
+					},
+					"response": []
+				},
+				{
+					"name": "Anotar colaborador al proyecto",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+									"pm.test(\"Guarda el id de la colaboración\", () => {",
+									"  pm.collectionVariables.set(\"colaboracionId\", pm.response.json().id);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"colaboradorId\": \"{{colaboradorId}}\",\n    \"anonima\": false\n}"
+						},
+						"url": {
+							"raw": "{{URL}}/proyectos/{{proyectoId}}/colaboraciones",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"proyectos",
+								"{{proyectoId}}",
+								"colaboraciones"
+							]
+						},
+						"description": "Anota un colaborador en el proyecto mediante:\n\nPOST {{URL}}/proyectos/{{proyectoId}}/colaboraciones\nContent-Type: application/json\n\nCuerpo JSON\ncolaboradorId: id del colaborador.\nanonima: true si la contribución es anónima (opcional, por defecto false).\n\nResponde 404 si el proyecto o el colaborador no existen, 400 si el proyecto está finalizado o el colaborador no cumple ningún perfil, y 409 si ya está anotado."
+					},
+					"response": []
+				},
+				{
+					"name": "Listar colaboraciones del proyecto",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{URL}}/proyectos/{{proyectoId}}/colaboraciones",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"proyectos",
+								"{{proyectoId}}",
+								"colaboraciones"
+							]
+						},
+						"description": "Lista las colaboraciones visibles de un proyecto mediante:\n\nGET {{URL}}/proyectos/{{proyectoId}}/colaboraciones\n\nResponde 404 si el proyecto no existe."
+					},
+					"response": []
+				},
+				{
+					"name": "Historial de colaboraciones de un colaborador",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{URL}}/colaboradores/{{colaboradorAnotadoId}}/colaboraciones",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"colaboradores",
+								"{{colaboradorAnotadoId}}",
+								"colaboraciones"
+							]
+						},
+						"description": "Lista las colaboraciones visibles de un colaborador mediante:\n\nGET {{URL}}/colaboradores/{{colaboradorAnotadoId}}/colaboraciones\n\nResponde 404 si el colaborador no existe."
+					},
+					"response": []
+				},
+				{
+					"name": "Obtener colaboración por id",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{URL}}/colaboraciones/{{colaboracionId}}",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"colaboraciones",
+								"{{colaboracionId}}"
+							]
+						},
+						"description": "Obtiene una colaboración mediante:\n\nGET {{URL}}/colaboraciones/{{colaboracionId}}\n\nResponde 404 si no existe."
+					},
+					"response": []
+				},
+				{
+					"name": "Actualizar colaboración (PATCH)",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"fecha\": \"2026-09-30\"\n}"
+						},
+						"url": {
+							"raw": "{{URL}}/colaboraciones/{{colaboracionId}}",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"colaboraciones",
+								"{{colaboracionId}}"
+							]
+						},
+						"description": "Actualiza una colaboración mediante:\n\nPATCH {{URL}}/colaboraciones/{{colaboracionId}}\nContent-Type: application/json\n\nCuerpo JSON (al menos uno)\nfecha: nueva fecha de la colaboración.\nanonima: true o false.\n\nResponde 400 si no se indica ningún campo y 404 si la colaboración no existe."
+					},
+					"response": []
+				},
+				{
+					"name": "Eliminar colaboración (DELETE)",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{URL}}/colaboraciones/{{colaboracionId}}",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"colaboraciones",
+								"{{colaboracionId}}"
+							]
+						},
+						"description": "Elimina una colaboración mediante:\n\nDELETE {{URL}}/colaboraciones/{{colaboracionId}}\n\nResponde 204 si se eliminó y 404 si no existe."
+					},
+					"response": []
+				},
+				{
+					"name": "Obtener Colaboraciones por Colaborador",
+					"protocolProfileBehavior": {
+						"disableBodyPruning": true
+					},
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"proyectoId\": \"1\",\n    \"colaboradorId\": \"3\"\n}"
+						},
+						"url": {
+							"raw": "{{URL}}/colaboraciones/colaboradores/2",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"colaboraciones",
+								"colaboradores",
+								"2"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Obtener Colaboraciones por Proyecto y Colaborador",
+					"protocolProfileBehavior": {
+						"disableBodyPruning": true
+					},
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"proyectoId\": \"1\",\n    \"colaboradorId\": \"3\"\n}"
+						},
+						"url": {
+							"raw": "{{URL}}/colaboraciones/proyectos/1/colaboradores/1",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"colaboraciones",
+								"proyectos",
+								"1",
+								"colaboradores",
+								"1"
+							]
+						}
+					},
+					"response": []
+				}
+			],
+			"description": "Una colaboración es el vínculo entre una persona colaboradora y un proyecto. Cuando alguien se anota a un proyecto se crea una colaboración. Al anotarse se valida que el proyecto no esté finalizado y que el colaborador tenga todas las habilidades requeridas de algún perfil del proyecto.\n\nAnotarse y listar viven anidados bajo su dueño: /proyectos/:proyectoId/colaboraciones y /colaboradores/:colaboradorId/colaboraciones. Consultar, modificar y eliminar una colaboración se hace por su id en /colaboraciones/:id."
+		},
+		{
+			"name": "GeoInformation (Cache)",
+			"item": [
+				{
+					"name": "Listar provincias",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{URL}}/geoinformation/provinces",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"geoinformation",
+								"provinces"
+							]
+						},
+						"description": "Lista las provincias cacheadas mediante:\n\nGET {{URL}}/geoinformation/provinces"
+					},
+					"response": []
+				},
+				{
+					"name": "Listar localidades",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{URL}}/geoinformation/locations",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"geoinformation",
+								"locations"
+							]
+						},
+						"description": "Lista las localidades cacheadas mediante:\n\nGET {{URL}}/geoinformation/locations"
+					},
+					"response": []
+				},
+				{
+					"name": "Árbol de provincias y localidades",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{URL}}/geoinformation/provinces-tree",
+							"host": [
+								"{{URL}}"
+							],
+							"path": [
+								"geoinformation",
+								"provinces-tree"
+							]
+						},
+						"description": "Obtiene las provincias con sus localidades anidadas mediante:\n\nGET {{URL}}/geoinformation/provinces-tree"
+					},
+					"response": []
+				}
+			],
+			"description": "La información geográfica son las provincias y localidades de Argentina, obtenidas de una API externa y mantenidas en una caché en memoria que se refresca de forma asincrónica cada 2 horas. Estos endpoints leen de la caché y no consultan la API externa en cada request.\n\nEsta carpeta agrupa los endpoints de consulta geográfica. Permite listar las provincias, las localidades y el árbol de provincias con sus localidades anidadas."
+		},
+		{
+			"name": "Health Check",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{URL}}/health",
+					"host": [
+						"{{URL}}"
+					],
+					"path": [
+						"health"
+					]
+				},
+				"description": "Verifica que el servidor esté en funcionamiento mediante:\n\nGET {{URL}}/health\n\nDevuelve un estado simple indicando que la API responde."
+			},
+			"response": []
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"requests": {},
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"requests": {},
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "URL",
+			"value": "http://localhost:8081"
+		},
+		{
+			"key": "habilidadCodigo",
+			"value": ""
+		},
+		{
+			"key": "colaboradorId",
+			"value": ""
+		},
+		{
+			"key": "colectivoId",
+			"value": ""
+		},
+		{
+			"key": "proyectoId",
+			"value": ""
+		},
+		{
+			"key": "colaboradorAnotadoId",
+			"value": ""
+		},
+		{
+			"key": "colaboracionId",
+			"value": ""
+		}
+	]
+}

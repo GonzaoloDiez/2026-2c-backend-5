@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: codigo-a-voluntad-backend
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: commit   # redeploy en cada push a la rama conectada
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Se cargan a mano en el dashboard de Render (sync: false = no se versionan).
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB_NAME
+        sync: false
+
+  # --- Más adelante: cada contenedor nuevo es otro servicio acá ---
+  # - type: web
+  #   name: frontend
+  #   runtime: docker
+  #   plan: free
+  #   dockerfilePath: ./frontend/Dockerfile
+  #   dockerContext: ./frontend
+  #   envVars:
+  #     - key: API_URL
+  #       value: https://codigo-a-voluntad-backend.onrender.com   # URL pública (el plan free no tiene red privada)

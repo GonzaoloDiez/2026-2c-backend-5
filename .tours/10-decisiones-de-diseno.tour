@@ -1,0 +1,56 @@
+{
+  "$schema": "https://aka.ms/codetour-schema",
+  "title": "10 - Decisiones de diseño",
+  "description": "Las decisiones que no salen solas de leer el código: qué elegimos, qué descartamos y qué costo aceptamos. Al final, las que siguen abiertas.",
+  "steps": [
+    {
+      "file": "src/repositories/ProyectoRepository.js",
+      "line": 4,
+      "title": "Repetir antes que abstraer",
+      "description": "## Repetir antes que abstraer\n\nLos cinco repositorios (y los services) repiten el mismo patrón a propósito: no hay un `BaseRepository` ni un `BaseService` del que hereden.\n\n- **Por qué:** cada archivo se entiende leyéndolo solo, sin saltar a una clase padre, y cada entidad puede cambiar su versión sin afectar a las demás.\n- **Costo:** un cambio transversal (por ejemplo, otra forma de la baja lógica) hay que hacerlo en cada archivo."
+    },
+    {
+      "file": "src/domains/Ubicacion.js",
+      "line": 26,
+      "title": "Tres lugares para validar",
+      "description": "## Tres lugares para validar\n\nCada capa valida lo que mejor puede:\n\n- **Zod**: la forma del pedido (tipos, obligatorios, formatos). Responde rápido y dice qué campo falla.\n- **Dominio**: las reglas del negocio. Esta provincia, por ejemplo: Zod solo pide un texto, el dominio controla que sea una de las 23.\n- **Mongo**: lo que solo se garantiza con todos los datos a la vista, como la unicidad (índices únicos), incluso con dos pedidos al mismo tiempo.\n\nEl dominio es la validación de verdad: el seed llama directo a los services, sin pasar por Zod."
+    },
+    {
+      "file": "src/services/ColectivoService.js",
+      "line": 54,
+      "title": "PUT reemplaza, PATCH modifica",
+      "description": "## PUT reemplaza, PATCH modifica\n\n- **PUT** trae todos los datos: se arma un objeto de dominio nuevo (el constructor valida todo) y se reemplaza con `findOneAndUpdate`, en un solo viaje a la base.\n- **PATCH** trae solo algunos campos: se busca el documento, se aplican los setters del dominio y se guarda con `save()` (método `patch`, más abajo).\n\n**Descartado:** un `findOneAndUpdate` con los campos sueltos del PATCH. Es un viaje menos, pero saltea las reglas del dominio: solo correrían las validaciones del schema de Mongoose."
+    },
+    {
+      "file": "src/services/ColaboracionService.js",
+      "line": 13,
+      "title": "El DTO es solo para afuera",
+      "description": "## El DTO es solo para afuera\n\nLos services devuelven DTOs: objetos planos, sin métodos. Sirven para responder, no para aplicar reglas.\n\nPor eso, cuando un service necesita entidades de otro módulo para aplicar reglas, usa su **repositorio**, que devuelve documentos con los métodos del dominio (`validarColaboracion`, `poseeAlgunaHabilidad`).\n\n`ColectivoService` sí usa `ProyectoService`, porque solo reenvía resultados que ya van a la respuesta."
+    },
+    {
+      "file": "src/models/ColaboracionModel.js",
+      "line": 4,
+      "title": "La colaboración tiene su propia colección",
+      "description": "## La colaboración tiene su propia colección\n\n**Descartado:** embeber la colaboración en el proyecto y también en el colaborador.\n\n- Cada anotación se escribiría en dos documentos, que se pueden desincronizar.\n- Las listas crecerían sin límite dentro de cada documento.\n- No habría cómo impedir en la base que alguien se anote dos veces.\n\n**Elegido:** un documento por anotación, con referencias a los dos y un índice único sobre el par. **Costo:** para mostrar nombres y contacto hace falta `populate` (consultas extra).\n\nLa única copia es el `colectivo` del proyecto, que nunca cambia y sirve para la regla del contacto."
+    },
+    {
+      "file": "src/models/ProyectoModel.js",
+      "line": 16,
+      "title": "Habilidades: código y copia",
+      "description": "## Habilidades: código y copia\n\n- Se identifican por un **código legible** (`desarrollo_web_react`) y no por un ObjectId: URLs claras, seeds escritos a mano y un catálogo sin duplicados.\n- Proyectos y colaboradores guardan una **copia** de `{ codigo, titulo }`: se muestran y se comparan sin consultar el catálogo.\n\n**Costo:** si cambia el título de una habilidad, las copias quedan con el título viejo. El código no cambia (`setTitulo` no lo toca), así que las comparaciones siguen andando."
+    },
+    {
+      "file": "src/models/ColectivoModel.js",
+      "line": 8,
+      "title": "Baja lógica e índices únicos",
+      "description": "## Baja lógica e índices únicos\n\nTodas las entidades se dan de baja con `eliminado: true`: se conserva el historial y las referencias no quedan apuntando a la nada.\n\n**Costo:** este índice único cuenta también los eliminados, así que el nombre de un colectivo dado de baja no se puede volver a usar (lo mismo pasa con el código de una habilidad). Colaboraciones ya usa un índice **parcial** que ignora los eliminados; el mismo arreglo serviría acá."
+    },
+    {
+      "file": "src/services/ProyectoService.js",
+      "line": 79,
+      "title": "Decisiones abiertas",
+      "description": "## Decisiones abiertas\n\nComportamientos que hoy existen pero falta decidir si se quedan así:\n\n- **Esta línea:** un PUT deja el proyecto VIGENTE, así que reabre uno finalizado.\n- `GET /colaboradores` muestra el `contacto`, aunque el enunciado lo reserva para el colectivo.\n- Los proyectos de un colectivo dado de baja siguen apareciendo en `/proyectos`.\n- `POST /seed` también responde en producción.\n- `MongoDBClient` valida `MONGODB_URI` pero conecta con `MONGODB_URI_REM`.\n- La caché de geoinformación está desactivada en `server.js` (tour 04).\n\nAntes de cambiar alguno, conviene acordarlo con el equipo."
+    }
+  ],
+  "nextTour": "11 - Cómo sumar una funcionalidad"
+}

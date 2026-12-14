@@ -1,0 +1,37 @@
+# API + MongoDB en contenedores.
+# Uso: copiar .env.docker.example a .env.docker, cambiar la contraseña y correr
+#   docker compose up -d --build
+name: codigo-a-voluntad
+
+services:
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    env_file: .env.docker
+    ports:
+      # Solo accesible desde esta máquina. Se publica en 27018 para no chocar
+      # con un mongod instalado localmente en 27017.
+      - "127.0.0.1:${MONGO_PORT:-27018}:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  api:
+    build: .
+    restart: unless-stopped
+    env_file: .env.docker
+    environment:
+      PORT: 3000
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "${API_PORT:-3000}:3000"
+
+volumes:
+  mongo-data:

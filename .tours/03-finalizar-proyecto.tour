@@ -1,0 +1,50 @@
+{
+  "$schema": "https://aka.ms/codetour-schema",
+  "title": "03 - Flujo: finalizar un proyecto",
+  "description": "Un colectivo da por terminado un proyecto. A partir de ahí no acepta más colaboradores. Muestra el ciclo de vida del proyecto.",
+  "steps": [
+    {
+      "file": "src/routes/ColectivoRoute.js",
+      "line": 59,
+      "title": "Finalizar es cambiar el estado",
+      "description": "## Finalizar es cambiar el estado\n\n`PATCH /colectivos/:colectivoId/proyectos/:proyectoId` con `{ \"estado\": \"FINALIZADO\" }`. Es PATCH porque cambia solo una parte del proyecto."
+    },
+    {
+      "file": "src/schemas/ProyectoSchema.js",
+      "line": 27,
+      "title": "Solo se acepta FINALIZADO",
+      "description": "## Solo se acepta FINALIZADO\n\nEs la única transición permitida en esta entrega: cualquier otro valor es un 400."
+    },
+    {
+      "file": "src/controllers/ColectivoController.js",
+      "line": 102,
+      "title": "El controller",
+      "description": "## El controller\n\nToma de la URL el colectivo y el proyecto, delega y responde 200 con el proyecto actualizado."
+    },
+    {
+      "file": "src/services/ColectivoService.js",
+      "line": 158,
+      "title": "El proyecto tiene que ser de ese colectivo",
+      "description": "## El proyecto tiene que ser de ese colectivo\n\nVerifica que el colectivo exista, que el proyecto exista y que **le pertenezca**. Un colectivo no puede finalizar (ni editar ni borrar) proyectos de otro: responde 404.\n\nLa usan finalizar, actualizar y eliminar."
+    },
+    {
+      "file": "src/services/ProyectoService.js",
+      "line": 176,
+      "title": "La regla de finalización",
+      "description": "## La regla de finalización\n\nSi el proyecto **ya estaba finalizado**, responde **400**. Si no, lo finaliza y lo guarda (`save` manda a Mongo solo el campo que cambió)."
+    },
+    {
+      "file": "src/domains/Proyecto.js",
+      "line": 34,
+      "title": "El cambio de estado vive en el dominio",
+      "description": "## El cambio de estado vive en el dominio\n\nEl propio proyecto sabe finalizarse: es dueño de su ciclo de vida."
+    },
+    {
+      "file": "src/domains/Proyecto.js",
+      "line": 29,
+      "title": "Consecuencia: no entra nadie más",
+      "description": "## Consecuencia: no entra nadie más\n\nCuando alguien intenta anotarse a un proyecto finalizado, esta línea corta el pedido con un 400 (ver el tour 02).\n\n---\n\n**En resumen:** el colectivo cierra un proyecto suyo; el sistema verifica la pertenencia y que no estuviera ya cerrado; desde ese momento nadie más puede anotarse."
+    }
+  ],
+  "nextTour": "04 - GeoInformation: caché de provincias y localidades"
+}

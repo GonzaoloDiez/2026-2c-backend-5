@@ -1,0 +1,68 @@
+{
+  "$schema": "https://aka.ms/codetour-schema",
+  "title": "01 - Flujo: crear un proyecto",
+  "description": "Un colectivo publica un proyecto para recibir ayuda. Recorremos cómo se crea: ruta anidada, validaciones, habilidades del catálogo, dominio y persistencia.",
+  "steps": [
+    {
+      "file": "src/routes/ColectivoRoute.js",
+      "line": 44,
+      "title": "Un proyecto siempre es de un colectivo",
+      "description": "## Un proyecto siempre es de un colectivo\n\nLa ruta es `POST /colectivos/:colectivoId/proyectos`: el dueño viaja **en la URL**, no en el body.\n\nPor eso todas las operaciones que modifican proyectos cuelgan de `/colectivos/:colectivoId/proyectos` (REST anidado). `/proyectos` queda para consultas globales."
+    },
+    {
+      "file": "src/schemas/ProyectoSchema.js",
+      "line": 13,
+      "title": "Qué datos pide un proyecto",
+      "description": "## Qué datos pide un proyecto\n\n- `titulo` y `descripcion`.\n- `habilidadesCodigo`: al menos una habilidad requerida, por su código (por ejemplo `desarrollo_web_react`).\n- `tipoCompromiso`: cuántas horas (`cantidad`) y de qué tipo (totales, semanales o mensuales).\n- `modalidadesColaboracion`: gratuita, incentivo y/o contratación.\n\nNo pide `colectivoId`: sale de la URL."
+    },
+    {
+      "file": "src/controllers/ColectivoController.js",
+      "line": 82,
+      "title": "El controller junta URL y body",
+      "description": "## El controller junta URL y body\n\nToma el `colectivoId` de la URL y los datos del body (`req.json`), y responde **201** con el proyecto creado."
+    },
+    {
+      "file": "src/services/ColectivoService.js",
+      "line": 172,
+      "title": "Primero: ¿existe el colectivo?",
+      "description": "## Primero: ¿existe el colectivo?\n\n`this.findById(colectivoId)` busca el colectivo en Mongo y lanza **404** si no existe o está dado de baja.\n\nRecién ahí delega en `ProyectoService`, agregando el `colectivoId` a los datos. Esta es la única puerta para crear proyectos, así que `ProyectoService` no vuelve a validar el colectivo."
+    },
+    {
+      "file": "src/services/ProyectoService.js",
+      "line": 59,
+      "title": "El armado del proyecto",
+      "description": "## El armado del proyecto\n\nPrimero las validaciones que no necesitan la base: modalidades válidas y compromiso válido (si fallan, **400**).\n\nDespués busca las habilidades en Mongo, arma el `Proyecto` del dominio, lo guarda y devuelve el DTO. Todo encadenado con `.then`."
+    },
+    {
+      "file": "src/services/ProyectoService.js",
+      "line": 200,
+      "title": "Las habilidades tienen que existir",
+      "description": "## Las habilidades tienen que existir\n\nTrae en **una sola consulta** todas las habilidades pedidas (`findByCodigos`) y verifica que estén todas.\n\nSi se pide un código que no está en el catálogo, responde **400** \"No existe una habilidad con el código ...\". Así no se publican proyectos con conocimientos que la plataforma no reconoce."
+    },
+    {
+      "file": "src/domains/Compromiso.js",
+      "line": 6,
+      "title": "El compromiso es un valor con reglas",
+      "description": "## El compromiso es un valor con reglas\n\nLa cantidad de horas tiene que ser mayor a 0 y el tipo, uno de los permitidos. El service traduce estos errores a 400."
+    },
+    {
+      "file": "src/domains/Proyecto.js",
+      "line": 12,
+      "title": "Nace el proyecto",
+      "description": "## Nace el proyecto\n\nTodo proyecto arranca **VIGENTE**: abierto a recibir colaboradores.\n\n`colectivo` guarda el id del dueño (en Mongo, una referencia). `colaboraciones` existe solo en objetos: las colaboraciones se guardan en su propia colección."
+    },
+    {
+      "file": "src/models/ProyectoModel.js",
+      "line": 13,
+      "title": "Cómo se guarda un proyecto",
+      "description": "## Cómo se guarda un proyecto\n\n- `colectivo`: **referencia** (ObjectId) al colectivo dueño.\n- `habilidades`: copia de `{ codigo, titulo }` de cada habilidad: alcanza para mostrarlas y para validar colaboraciones.\n- `tipoCompromiso`: embebido, porque pertenece al proyecto.\n- Índices por `colectivo` (listar los proyectos de un colectivo) y por `habilidades.codigo` (búsquedas de la Entrega 2)."
+    },
+    {
+      "file": "src/services/ProyectoService.js",
+      "line": 18,
+      "title": "La respuesta",
+      "description": "## La respuesta\n\nEl DTO expone `colectivoId` como texto y **no incluye `colaboraciones`**: cada colaboración trae datos de contacto que solo puede ver el colectivo.\n\n---\n\n**En resumen:** el colectivo propone un proyecto; el sistema verifica que el colectivo exista, que los datos sean válidos y que las habilidades estén en el catálogo; recién ahí lo guarda VIGENTE y abierto a colaboraciones."
+    }
+  ],
+  "nextTour": "02 - Flujo: anotar un colaborador a un proyecto"
+}

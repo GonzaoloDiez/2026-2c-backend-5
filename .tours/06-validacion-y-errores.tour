@@ -1,0 +1,56 @@
+{
+  "$schema": "https://aka.ms/codetour-schema",
+  "title": "06 - Validación y manejo de errores",
+  "description": "Qué capa valida qué, qué error lanza cada una y cómo terminan todos convertidos en una respuesta HTTP coherente.",
+  "steps": [
+    {
+      "file": "src/schemas/ColaboradorSchema.js",
+      "line": 59,
+      "title": "Zod valida la forma del pedido",
+      "description": "## Zod valida la forma del pedido\n\nLos schemas validan formato: tipos, largos, mails, URLs, enums. También pueden validar combinaciones de campos, como acá: un colaborador tiene que identificarse con nombre de fantasía, perfil de git o nombre y apellido."
+    },
+    {
+      "file": "src/middlewares/ErrorHandler.js",
+      "line": 6,
+      "title": "Error de Zod → 400 con detalle",
+      "description": "## Error de Zod → 400 con detalle\n\nResponde \"Los datos enviados no son válidos\" y en `details` la lista de problemas, cada uno con su `path` (el campo). Los tests de Postman verifican esos `path`."
+    },
+    {
+      "file": "src/errors/DomainError.js",
+      "line": 1,
+      "title": "DomainError: reglas del dominio",
+      "description": "## DomainError: reglas del dominio\n\nLo lanzan las clases de `src/domains/` cuando se rompe una regla del negocio (nombre en blanco, provincia inexistente, proyecto cerrado). No conoce HTTP: el `ErrorHandler` lo responde como 400."
+    },
+    {
+      "file": "src/errors/AppError.js",
+      "line": 1,
+      "title": "AppError: errores con código HTTP",
+      "description": "## AppError: errores con código HTTP\n\nLos usan los **services**: `BadRequestError` (400), `NotFoundError` (404) y `ConflictError` (409). Cada uno trae su `statusCode`, `status` y `timestamp`."
+    },
+    {
+      "file": "src/services/ColaboradorService.js",
+      "line": 36,
+      "title": "Quién decide cada error",
+      "description": "## Quién decide cada error\n\n- El **repositorio** devuelve `null` si no encuentra algo.\n- El **service** decide qué significa: `NotFoundError` (404).\n- El **controller** nunca arma errores a mano.\n\nDentro de un `.then`, un `throw` rechaza la promesa y el error sigue su camino hasta el `ErrorHandler`."
+    },
+    {
+      "file": "src/controllers/ColaboradorController.js",
+      "line": 15,
+      "title": "Por qué siempre return",
+      "description": "## Por qué siempre return\n\nExpress 5 manda al `ErrorHandler` los rechazos de la promesa que **le devolvés**. Sin `return`, el cliente queda esperando una respuesta que no llega y el rechazo sin atender cierra el proceso.\n\nPor eso controllers y services siempre devuelven la cadena de promesas, y no hace falta `try/catch` ni `next(error)`."
+    },
+    {
+      "file": "src/middlewares/NotFoundHandler.js",
+      "line": 4,
+      "title": "Rutas que no existen",
+      "description": "## Rutas que no existen\n\nSi ninguna ruta atendió el pedido, se arma un 404 \"Ruta ... no encontrada\"."
+    },
+    {
+      "file": "src/middlewares/ErrorHandler.js",
+      "line": 34,
+      "title": "Todo lo demás: 500",
+      "description": "## Todo lo demás: 500\n\nUn error inesperado se registra en la consola del servidor y el cliente recibe un 500 genérico, sin detalles internos."
+    }
+  ],
+  "nextTour": "07 - Datos de prueba: el seed"
+}

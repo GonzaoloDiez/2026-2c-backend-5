@@ -1,0 +1,56 @@
+{
+  "$schema": "https://aka.ms/codetour-schema",
+  "title": "08 - Habilidades y colaboradores",
+  "description": "El catálogo de habilidades (identificadas por código) y el alta de personas colaboradoras, con sus reglas de identificación.",
+  "steps": [
+    {
+      "file": "src/domains/Habilidad.js",
+      "line": 4,
+      "title": "El código sale del título",
+      "description": "## El código sale del título\n\nEl código es el título normalizado: sin tildes, en minúsculas y con `_` como separador. \"Diseño UX/UI\" → `diseno_ux_ui`."
+    },
+    {
+      "file": "src/models/HabilidadModel.js",
+      "line": 7,
+      "title": "El código es el identificador",
+      "description": "## El código es el identificador\n\nLa API identifica habilidades por código (`/habilidades/:codigo`), no por `_id`. El índice único impide repetirlo: dos títulos que normalizan igual dan 409."
+    },
+    {
+      "file": "src/repositories/HabilidadRepository.js",
+      "line": 22,
+      "title": "Varias habilidades en una consulta",
+      "description": "## Varias habilidades en una consulta\n\nProyectos y colaboradores piden habilidades por código: `$in` las trae todas juntas."
+    },
+    {
+      "file": "src/routes/ColaboradorRoute.js",
+      "line": 16,
+      "title": "Alta de una persona colaboradora",
+      "description": "## Alta de una persona colaboradora\n\nPuede ser anónima (nombre de fantasía), indicar su perfil de git o su nombre y apellido. Opcionales: pronombres, presentación, contacto y habilidades."
+    },
+    {
+      "file": "src/domains/Colaborador.js",
+      "line": 34,
+      "title": "La regla de identificación",
+      "description": "## La regla de identificación\n\nTiene que tener al menos una forma de identificarse. La valida Zod (para responder rápido con el campo que falta) y también el dominio, que es la regla de verdad."
+    },
+    {
+      "file": "src/services/ColaboradorService.js",
+      "line": 47,
+      "title": "El alta",
+      "description": "## El alta\n\nResuelve las habilidades por código (400 si alguna no existe), arma el `Colaborador` (que valida la identificación) y lo guarda."
+    },
+    {
+      "file": "src/services/ColaboradorService.js",
+      "line": 131,
+      "title": "En el PATCH también",
+      "description": "## En el PATCH también\n\nDespués de aplicar los cambios se vuelve a validar: un PATCH no puede dejar a la persona sin identificación."
+    },
+    {
+      "file": "src/services/ColaboradorService.js",
+      "line": 13,
+      "title": "Lo que se muestra",
+      "description": "## Lo que se muestra\n\nEl DTO no incluye colaboraciones.\n\n⚠️ Pendiente: hoy incluye el `contacto`. Según el enunciado, el contacto solo debería verlo el colectivo después de que la persona se anota (eso ya lo hace el DTO de colaboraciones)."
+    }
+  ],
+  "nextTour": "09 - Tests: cómo se prueba cada capa"
+}

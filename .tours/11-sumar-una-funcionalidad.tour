@@ -1,0 +1,79 @@
+{
+  "$schema": "https://aka.ms/codetour-schema",
+  "title": "11 - Cómo sumar una funcionalidad",
+  "description": "Guía para agregar una entidad o un endpoint nuevo, capa por capa, usando colectivos como modelo. Al final: scripts del día a día y despliegue.",
+  "steps": [
+    {
+      "file": "src/domains/Colectivo.js",
+      "line": 5,
+      "title": "1. El dominio",
+      "description": "## 1. El dominio\n\nClase con los datos y las reglas del concepto. Errores de reglas: `DomainError`. Sin imports de Express ni de Mongoose."
+    },
+    {
+      "file": "src/schemas/ColectivoSchema.js",
+      "line": 12,
+      "title": "2. El schema de Zod",
+      "description": "## 2. El schema de Zod\n\nUno para POST/PUT (todo obligatorio) y su versión `.partial()` para PATCH. Los enums, importados del dominio."
+    },
+    {
+      "file": "src/models/ColectivoModel.js",
+      "line": 6,
+      "title": "3. El model de Mongoose",
+      "description": "## 3. El model de Mongoose\n\nTipos, `required`, índices únicos, `eliminado` para la baja lógica, `timestamps` y `loadClass` del dominio."
+    },
+    {
+      "file": "src/repositories/ColectivoRepository.js",
+      "line": 4,
+      "title": "4. El repositorio",
+      "description": "## 4. El repositorio\n\nMétodos con nombres de Mongoose (`findAll`, `findById`, `create`, `save`, `update`, `delete`, `reset`). Devuelven promesas y `null` cuando no encuentran."
+    },
+    {
+      "file": "src/services/ColectivoService.js",
+      "line": 5,
+      "title": "5. El service",
+      "description": "## 5. El service\n\nReglas de negocio, `toDTO`, errores HTTP (`NotFoundError`, `ConflictError`) y un `seed()` que lee su JSON."
+    },
+    {
+      "file": "src/controllers/ColectivoController.js",
+      "line": 1,
+      "title": "6. El controller",
+      "description": "## 6. El controller\n\nLee `req.params` y `req.json`, llama al service con `return ... .then(...)` y elige el status."
+    },
+    {
+      "file": "src/routes/ColectivoRoute.js",
+      "line": 16,
+      "title": "7. Las rutas",
+      "description": "## 7. Las rutas\n\nVerbo + URL + `SchemaValidator` + controller, con flecha sin llaves para que se devuelva la promesa."
+    },
+    {
+      "file": "src/container.js",
+      "line": 34,
+      "title": "8. El container",
+      "description": "## 8. El container\n\nCrear el repositorio y el service una sola vez, y exportar el service para las rutas. Si tiene seed, sumarlo a `seedAll` en el orden correcto."
+    },
+    {
+      "file": "src/routes/router.js",
+      "line": 37,
+      "title": "9. Montar la ruta",
+      "description": "## 9. Montar la ruta\n\nRegistrar el archivo de rutas bajo su recurso (en plural) y agregarlo a la lista de `GET /`."
+    },
+    {
+      "file": "src/repositories/seeds/colectivos.json",
+      "line": 3,
+      "title": "10. Seed, tests y Postman",
+      "description": "## 10. Seed, tests y Postman\n\n- Datos de prueba en `src/repositories/seeds/`.\n- Tests del service con mocks y del dominio (`test/`).\n- Requests en la colección de Postman, con variables para los ids que genera Mongo."
+    },
+    {
+      "file": "package.json",
+      "line": 9,
+      "title": "Scripts del día a día",
+      "description": "## Scripts del día a día\n\n- `npm run dev`: levanta el servidor y lo reinicia al guardar.\n- `npm test`: corre los tests.\n- `npm run lint`: revisa el código con ESLint.\n- `npx prettier --write <archivo>`: formatea un archivo (evitá `npm run format`, que formatea todo el repo).\n\nReglas del equipo: promesas (sin async/await), sin commits directos a `main` (ver `GIT_FLOW.md`)."
+    },
+    {
+      "file": "render.yaml",
+      "line": 8,
+      "title": "Despliegue",
+      "description": "## Despliegue\n\nRender construye la imagen con el `Dockerfile` y verifica que la app esté viva con `GET /health`. La base es MongoDB Atlas: las variables `MONGODB_URI` y `MONGODB_DB_NAME` se cargan en el dashboard de Render (no en el repo)."
+    }
+  ]
+}

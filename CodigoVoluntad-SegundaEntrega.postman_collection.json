@@ -1,0 +1,4030 @@
+{
+  "info": {
+    "_postman_id": "8efe77b6-364a-478c-b51b-42ca0c034026",
+    "name": "Codigo A Voluntad - Segunda Entrega",
+    "description": "Pruebas end-to-end de los requisitos de la Segunda Entrega: CRUD de perfiles, CRUD de logros, búsqueda de colaboradoras por perfil, búsqueda de proyectos por habilidades, notificaciones internas, contribuciones anónimas y persistencia en MongoDB.\n\nCorrer la carpeta COMPLETA y EN ORDEN (Run folder): el paso 0 hace POST /seed y crea sus propios datos, y cada paso guarda ids en variables s2_* que usan los siguientes. Requiere el servidor levantado con MongoDB.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. Preparación (seed + datos propios)",
+      "item": [
+        {
+          "name": "Seed de la base",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/seed",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "seed"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const b = pm.response.json();",
+                  "pm.test(\"El seed carga las entidades nuevas de la 2da entrega\", () => {",
+                  "  [\"habilidades\",\"colectivos\",\"colaboradores\",\"proyectos\",\"perfiles\",\"colaboraciones\",\"logros\",\"mensajes\"]",
+                  "    .forEach(k => pm.expect(b, k).to.have.property(k));",
+                  "  pm.expect(b.perfiles.length).to.be.above(0);",
+                  "  pm.expect(b.logros.length).to.be.above(0);",
+                  "});",
+                  "pm.test(\"Los ids son ObjectId de Mongo (persistencia real)\", () => {",
+                  "  pm.expect(b.colectivos[0].id).to.match(/^[a-f0-9]{24}$/);",
+                  "});",
+                  "// Otro colectivo del seed: para probar que no se puede tocar un proyecto ajeno",
+                  "pm.collectionVariables.set(\"s2_otroColectivoId\", b.colectivos[0].id);",
+                  "// Un perfil que pertenece a OTRO proyecto (para el caso de error de mensajes)",
+                  "const p = b.proyectos.find(p => p.perfiles && p.perfiles.length) || {};",
+                  "const perfAjeno = (p.perfiles && p.perfiles[0]) || b.perfiles[0];",
+                  "pm.collectionVariables.set(\"s2_perfilAjenoId\", perfAjeno.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear colectivo de prueba",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colectivos",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"nombre\": \"Colectivo QA Segunda Entrega\",\n    \"descripcion\": \"Colectivo creado por la colección de pruebas\",\n    \"ubicacion\": {\n        \"tipo\": \"CABA\",\n        \"texto\": \"CABA\"\n    },\n    \"tipo\": \"ONG\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"s2_colectivoId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear proyecto (sin habilidades: ahora van en perfiles)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos",
+                "{{s2_colectivoId}}",
+                "proyectos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"titulo\": \"Sistema QA de turnos\",\n    \"descripcion\": \"Proyecto creado para probar la segunda entrega\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set(\"s2_proyectoId\", b.id);",
+                  "pm.test(\"Nace VIGENTE y sin perfiles\", () => {",
+                  "  pm.expect(b.estado).to.eql(\"VIGENTE\");",
+                  "  pm.expect(b.perfiles).to.eql([]);",
+                  "});",
+                  "pm.test(\"Ya no expone habilidades/compromiso/modalidad a nivel proyecto\", () => {",
+                  "  pm.expect(b).to.not.have.property(\"habilidades\");",
+                  "  pm.expect(b).to.not.have.property(\"tipoCompromiso\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear colaboradora Ana (React+Node, acepta contacto)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colaboradores",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colaboradores"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"nombreFantasia\": \"QA Ana\",\n    \"aceptaContacto\": true,\n    \"contacto\": {\n        \"mail\": \"ana@qa.org\"\n    },\n    \"habilidadesCodigo\": [\n        \"desarrollo_web_react\",\n        \"node_js_backend\"\n    ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"s2_anaId\", pm.response.json().id);",
+                  "pm.test(\"aceptaContacto = true\", () => pm.expect(pm.response.json().aceptaContacto).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear colaborador Bruno (solo React, NO acepta contacto)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colaboradores",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colaboradores"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"nombreFantasia\": \"QA Bruno\",\n    \"aceptaContacto\": false,\n    \"contacto\": {\n        \"mail\": \"bruno@qa.org\"\n    },\n    \"habilidadesCodigo\": [\n        \"desarrollo_web_react\"\n    ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"s2_brunoId\", pm.response.json().id);",
+                  "pm.test(\"aceptaContacto = false\", () => pm.expect(pm.response.json().aceptaContacto).to.be.false);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear colaboradora Carla (solo Análisis de Datos)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colaboradores",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colaboradores"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"nombreFantasia\": \"QA Carla\",\n    \"aceptaContacto\": true,\n    \"contacto\": {\n        \"mail\": \"carla@qa.org\"\n    },\n    \"habilidadesCodigo\": [\n        \"analisis_de_datos\"\n    ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"s2_carlaId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Deja la base en un estado conocido. Correr SIEMPRE primero: el resto de la carpeta usa las variables s2_* que se guardan acá."
+    },
+    {
+      "name": "1. CRUD de perfiles de un proyecto (req 3.a)",
+      "item": [
+        {
+          "name": "Casos válidos",
+          "item": [
+            {
+              "name": "Crear perfil 'Frontend' (req React, opc Node)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"descripcion\": \"Desarrollador/a Frontend\",\n    \"habilidadesRequeridasCodigo\": [\n        \"desarrollo_web_react\"\n    ],\n    \"habilidadesOpcionalesCodigo\": [\n        \"node_js_backend\"\n    ],\n    \"tipoCompromiso\": {\n        \"cantidad\": 5,\n        \"tipo\": \"HORAS_MENSUALES\"\n    },\n    \"modalidadesColaboracion\": [\n        \"GRATUITA\"\n    ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "",
+                      "const b = pm.response.json();",
+                      "pm.collectionVariables.set(\"s2_perfilDevId\", b.id);",
+                      "pm.test(\"Tiene id propio (subdocumento)\", () => pm.expect(b.id).to.match(/^[a-f0-9]{24}$/));",
+                      "pm.test(\"Resuelve las habilidades con código y título\", () => {",
+                      "  pm.expect(b.habilidadesRequeridas).to.eql([{codigo:\"desarrollo_web_react\", titulo:\"Desarrollo Web React\"}]);",
+                      "  pm.expect(b.habilidadesOpcionales.map(h => h.codigo)).to.eql([\"node_js_backend\"]);",
+                      "});",
+                      "pm.test(\"Compromiso y modalidad viven en el perfil\", () => {",
+                      "  pm.expect(b.tipoCompromiso).to.eql({cantidad:5, tipo:\"HORAS_MENSUALES\"});",
+                      "  pm.expect(b.modalidadesColaboracion).to.eql([\"GRATUITA\"]);",
+                      "});",
+                      "pm.test(\"Header Location apunta al perfil\", () => pm.expect(pm.response.headers.get(\"Location\")).to.include(b.id));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Crear perfil 'Analista de Datos' (sin opcionales)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"descripcion\": \"Analista de Datos\",\n    \"habilidadesRequeridasCodigo\": [\n        \"analisis_de_datos\"\n    ],\n    \"tipoCompromiso\": {\n        \"cantidad\": 15,\n        \"tipo\": \"HORAS_MENSUALES\"\n    },\n    \"modalidadesColaboracion\": [\n        \"INCENTIVO\"\n    ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "",
+                      "const b = pm.response.json();",
+                      "pm.collectionVariables.set(\"s2_perfilDatosId\", b.id);",
+                      "pm.test(\"Sin opcionales devuelve lista vacía\", () => pm.expect(b.habilidadesOpcionales).to.eql([]));",
+                      "pm.test(\"Modalidad INCENTIVO, 15 hs mensuales\", () => {",
+                      "  pm.expect(b.modalidadesColaboracion).to.eql([\"INCENTIVO\"]);",
+                      "  pm.expect(b.tipoCompromiso.cantidad).to.eql(15);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar perfiles (vista del colectivo)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "pm.test(\"El proyecto tiene 2 perfiles\", () => pm.expect(pm.response.json()).to.have.length(2));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar perfiles (vista pública /proyectos)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/proyectos/{{s2_proyectoId}}/perfiles",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "pm.test(\"Misma información por la ruta pública\", () => {",
+                      "  const ids = pm.response.json().map(p => p.id);",
+                      "  pm.expect(ids).to.include(pm.collectionVariables.get(\"s2_perfilDevId\"));",
+                      "  pm.expect(ids).to.include(pm.collectionVariables.get(\"s2_perfilDatosId\"));",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Obtener perfil por id",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles/{{s2_perfilDevId}}",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles",
+                    "{{s2_perfilDevId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "pm.test(\"Devuelve el perfil pedido\", () => pm.expect(pm.response.json().descripcion).to.eql(\"Desarrollador/a Frontend\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Obtener perfil por id (ruta pública)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/proyectos/{{s2_proyectoId}}/perfiles/{{s2_perfilDevId}}",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles",
+                    "{{s2_perfilDevId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "El proyecto embebe sus perfiles (persistido)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/proyectos/{{s2_proyectoId}}",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "proyectos",
+                    "{{s2_proyectoId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "pm.test(\"GET del proyecto trae los 2 perfiles\", () => pm.expect(pm.response.json().perfiles).to.have.length(2));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "PUT perfil (reemplazo completo, conserva id)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles/{{s2_perfilDevId}}",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles",
+                    "{{s2_perfilDevId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"descripcion\": \"Desarrollador/a Frontend React\",\n    \"habilidadesRequeridasCodigo\": [\n        \"desarrollo_web_react\"\n    ],\n    \"habilidadesOpcionalesCodigo\": [\n        \"node_js_backend\"\n    ],\n    \"tipoCompromiso\": {\n        \"cantidad\": 8,\n        \"tipo\": \"HORAS_SEMANALES\"\n    },\n    \"modalidadesColaboracion\": [\n        \"GRATUITA\",\n        \"CONTRATACION\"\n    ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "const b = pm.response.json();",
+                      "pm.test(\"Conserva el id\", () => pm.expect(b.id).to.eql(pm.collectionVariables.get(\"s2_perfilDevId\")));",
+                      "pm.test(\"Reemplaza descripción, compromiso y modalidades\", () => {",
+                      "  pm.expect(b.descripcion).to.eql(\"Desarrollador/a Frontend React\");",
+                      "  pm.expect(b.tipoCompromiso).to.eql({cantidad:8, tipo:\"HORAS_SEMANALES\"});",
+                      "  pm.expect(b.modalidadesColaboracion).to.eql([\"GRATUITA\",\"CONTRATACION\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "PATCH perfil (solo compromiso)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles/{{s2_perfilDevId}}",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles",
+                    "{{s2_perfilDevId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"tipoCompromiso\": {\n        \"cantidad\": 20,\n        \"tipo\": \"HORAS_TOTALES\"\n    }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "const b = pm.response.json();",
+                      "pm.test(\"Cambia solo el compromiso\", () => {",
+                      "  pm.expect(b.tipoCompromiso).to.eql({cantidad:20, tipo:\"HORAS_TOTALES\"});",
+                      "  pm.expect(b.descripcion).to.eql(\"Desarrollador/a Frontend React\");",
+                      "  pm.expect(b.habilidadesOpcionales.map(h => h.codigo)).to.eql([\"node_js_backend\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Crear perfil temporal (para borrar)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"descripcion\": \"Perfil temporal\",\n    \"habilidadesRequeridasCodigo\": [\n        \"analisis_de_datos\"\n    ],\n    \"tipoCompromiso\": {\n        \"cantidad\": 15,\n        \"tipo\": \"HORAS_MENSUALES\"\n    },\n    \"modalidadesColaboracion\": [\n        \"INCENTIVO\"\n    ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set(\"s2_perfilTmpId\", pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "DELETE perfil",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles/{{s2_perfilTmpId}}",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles",
+                    "{{s2_perfilTmpId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET perfil borrado → 404",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles/{{s2_perfilTmpId}}",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles",
+                    "{{s2_perfilTmpId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+                      "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                      "  const b = pm.response.json();",
+                      "  pm.expect(b.status).to.eql(\"fail\");",
+                      "  pm.expect(b.message).to.be.a(\"string\");",
+                      "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Casos de error",
+          "item": [
+            {
+              "name": "POST sin habilidades requeridas → 400",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"descripcion\": \"Analista de Datos\",\n    \"habilidadesRequeridasCodigo\": [],\n    \"tipoCompromiso\": {\n        \"cantidad\": 15,\n        \"tipo\": \"HORAS_MENSUALES\"\n    },\n    \"modalidadesColaboracion\": [\n        \"INCENTIVO\"\n    ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                      "  const b = pm.response.json();",
+                      "  pm.expect(b.status).to.eql(\"fail\");",
+                      "  pm.expect(b.message).to.be.a(\"string\");",
+                      "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                      "});",
+                      "pm.test(\"details señala el campo 'habilidadesRequeridasCodigo'\", () => {",
+                      "  const d = pm.response.json().details || [];",
+                      "  pm.expect(d.some(i => (i.path || []).includes(\"habilidadesRequeridasCodigo\"))).to.be.true;",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST habilidad requerida y opcional a la vez → 400",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"descripcion\": \"Desarrollador/a Frontend\",\n    \"habilidadesRequeridasCodigo\": [\n        \"desarrollo_web_react\"\n    ],\n    \"habilidadesOpcionalesCodigo\": [\n        \"desarrollo_web_react\"\n    ],\n    \"tipoCompromiso\": {\n        \"cantidad\": 5,\n        \"tipo\": \"HORAS_MENSUALES\"\n    },\n    \"modalidadesColaboracion\": [\n        \"GRATUITA\"\n    ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                      "  const b = pm.response.json();",
+                      "  pm.expect(b.status).to.eql(\"fail\");",
+                      "  pm.expect(b.message).to.be.a(\"string\");",
+                      "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                      "});",
+                      "pm.test(\"details señala el campo 'habilidadesOpcionalesCodigo'\", () => {",
+                      "  const d = pm.response.json().details || [];",
+                      "  pm.expect(d.some(i => (i.path || []).includes(\"habilidadesOpcionalesCodigo\"))).to.be.true;",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST habilidad inexistente → 400",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"descripcion\": \"Desarrollador/a Frontend\",\n    \"habilidadesRequeridasCodigo\": [\n        \"no_existe\"\n    ],\n    \"habilidadesOpcionalesCodigo\": [\n        \"node_js_backend\"\n    ],\n    \"tipoCompromiso\": {\n        \"cantidad\": 5,\n        \"tipo\": \"HORAS_MENSUALES\"\n    },\n    \"modalidadesColaboracion\": [\n        \"GRATUITA\"\n    ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                      "  const b = pm.response.json();",
+                      "  pm.expect(b.status).to.eql(\"fail\");",
+                      "  pm.expect(b.message).to.be.a(\"string\");",
+                      "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST compromiso con unidad inválida → 400",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"descripcion\": \"Desarrollador/a Frontend\",\n    \"habilidadesRequeridasCodigo\": [\n        \"desarrollo_web_react\"\n    ],\n    \"habilidadesOpcionalesCodigo\": [\n        \"node_js_backend\"\n    ],\n    \"tipoCompromiso\": {\n        \"cantidad\": 5,\n        \"tipo\": \"HORAS_DIARIAS\"\n    },\n    \"modalidadesColaboracion\": [\n        \"GRATUITA\"\n    ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                      "  const b = pm.response.json();",
+                      "  pm.expect(b.status).to.eql(\"fail\");",
+                      "  pm.expect(b.message).to.be.a(\"string\");",
+                      "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST compromiso con 0 horas → 400",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"descripcion\": \"Desarrollador/a Frontend\",\n    \"habilidadesRequeridasCodigo\": [\n        \"desarrollo_web_react\"\n    ],\n    \"habilidadesOpcionalesCodigo\": [\n        \"node_js_backend\"\n    ],\n    \"tipoCompromiso\": {\n        \"cantidad\": 0,\n        \"tipo\": \"HORAS_TOTALES\"\n    },\n    \"modalidadesColaboracion\": [\n        \"GRATUITA\"\n    ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                      "  const b = pm.response.json();",
+                      "  pm.expect(b.status).to.eql(\"fail\");",
+                      "  pm.expect(b.message).to.be.a(\"string\");",
+                      "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST modalidad inválida → 400",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"descripcion\": \"Desarrollador/a Frontend\",\n    \"habilidadesRequeridasCodigo\": [\n        \"desarrollo_web_react\"\n    ],\n    \"habilidadesOpcionalesCodigo\": [\n        \"node_js_backend\"\n    ],\n    \"tipoCompromiso\": {\n        \"cantidad\": 5,\n        \"tipo\": \"HORAS_MENSUALES\"\n    },\n    \"modalidadesColaboracion\": [\n        \"VOLUNTARIADO\"\n    ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                      "  const b = pm.response.json();",
+                      "  pm.expect(b.status).to.eql(\"fail\");",
+                      "  pm.expect(b.message).to.be.a(\"string\");",
+                      "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST sin modalidades → 400",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"descripcion\": \"Desarrollador/a Frontend\",\n    \"habilidadesRequeridasCodigo\": [\n        \"desarrollo_web_react\"\n    ],\n    \"habilidadesOpcionalesCodigo\": [\n        \"node_js_backend\"\n    ],\n    \"tipoCompromiso\": {\n        \"cantidad\": 5,\n        \"tipo\": \"HORAS_MENSUALES\"\n    },\n    \"modalidadesColaboracion\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                      "  const b = pm.response.json();",
+                      "  pm.expect(b.status).to.eql(\"fail\");",
+                      "  pm.expect(b.message).to.be.a(\"string\");",
+                      "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST sin descripción → 400",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"habilidadesRequeridasCodigo\": [\n        \"desarrollo_web_react\"\n    ],\n    \"habilidadesOpcionalesCodigo\": [\n        \"node_js_backend\"\n    ],\n    \"tipoCompromiso\": {\n        \"cantidad\": 5,\n        \"tipo\": \"HORAS_MENSUALES\"\n    },\n    \"modalidadesColaboracion\": [\n        \"GRATUITA\"\n    ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                      "  const b = pm.response.json();",
+                      "  pm.expect(b.status).to.eql(\"fail\");",
+                      "  pm.expect(b.message).to.be.a(\"string\");",
+                      "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                      "});",
+                      "pm.test(\"details señala el campo 'descripcion'\", () => {",
+                      "  const d = pm.response.json().details || [];",
+                      "  pm.expect(d.some(i => (i.path || []).includes(\"descripcion\"))).to.be.true;",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "PATCH body vacío → 400",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles/{{s2_perfilDevId}}",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles",
+                    "{{s2_perfilDevId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                      "  const b = pm.response.json();",
+                      "  pm.expect(b.status).to.eql(\"fail\");",
+                      "  pm.expect(b.message).to.be.a(\"string\");",
+                      "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET perfil inexistente → 404",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles/000000000000000000000000",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles",
+                    "000000000000000000000000"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+                      "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                      "  const b = pm.response.json();",
+                      "  pm.expect(b.status).to.eql(\"fail\");",
+                      "  pm.expect(b.message).to.be.a(\"string\");",
+                      "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "PUT perfil inexistente → 404",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles/000000000000000000000000",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_colectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles",
+                    "000000000000000000000000"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"descripcion\": \"Desarrollador/a Frontend\",\n    \"habilidadesRequeridasCodigo\": [\n        \"desarrollo_web_react\"\n    ],\n    \"habilidadesOpcionalesCodigo\": [\n        \"node_js_backend\"\n    ],\n    \"tipoCompromiso\": {\n        \"cantidad\": 5,\n        \"tipo\": \"HORAS_MENSUALES\"\n    },\n    \"modalidadesColaboracion\": [\n        \"GRATUITA\"\n    ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+                      "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                      "  const b = pm.response.json();",
+                      "  pm.expect(b.status).to.eql(\"fail\");",
+                      "  pm.expect(b.message).to.be.a(\"string\");",
+                      "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Colectivo que no es dueño del proyecto → 404",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{URL}}/colectivos/{{s2_otroColectivoId}}/proyectos/{{s2_proyectoId}}/perfiles",
+                  "host": [
+                    "{{URL}}"
+                  ],
+                  "path": [
+                    "colectivos",
+                    "{{s2_otroColectivoId}}",
+                    "proyectos",
+                    "{{s2_proyectoId}}",
+                    "perfiles"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"descripcion\": \"Desarrollador/a Frontend\",\n    \"habilidadesRequeridasCodigo\": [\n        \"desarrollo_web_react\"\n    ],\n    \"habilidadesOpcionalesCodigo\": [\n        \"node_js_backend\"\n    ],\n    \"tipoCompromiso\": {\n        \"cantidad\": 5,\n        \"tipo\": \"HORAS_MENSUALES\"\n    },\n    \"modalidadesColaboracion\": [\n        \"GRATUITA\"\n    ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+                      "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                      "  const b = pm.response.json();",
+                      "  pm.expect(b.status).to.eql(\"fail\");",
+                      "  pm.expect(b.message).to.be.a(\"string\");",
+                      "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Búsqueda de colaboradoras según un perfil (req 3.c)",
+      "item": [
+        {
+          "name": "Sugeridas para 'Frontend' (req React, opc Node)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/colaboradores/sugeridos?colectivoId={{s2_colectivoId}}&proyectoId={{s2_proyectoId}}&perfilId={{s2_perfilDevId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colaboradores",
+                "sugeridos"
+              ],
+              "query": [
+                {
+                  "key": "colectivoId",
+                  "value": "{{s2_colectivoId}}"
+                },
+                {
+                  "key": "proyectoId",
+                  "value": "{{s2_proyectoId}}"
+                },
+                {
+                  "key": "perfilId",
+                  "value": "{{s2_perfilDevId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const b = pm.response.json();",
+                  "const ids = b.map(c => String(c.id));",
+                  "pm.test(\"Incluye a Ana y a Bruno (tienen React)\", () => {",
+                  "  pm.expect(ids).to.include(pm.collectionVariables.get(\"s2_anaId\"));",
+                  "  pm.expect(ids).to.include(pm.collectionVariables.get(\"s2_brunoId\"));",
+                  "});",
+                  "pm.test(\"NO incluye a Carla (no tiene la requerida)\", () => {",
+                  "  pm.expect(ids).to.not.include(pm.collectionVariables.get(\"s2_carlaId\"));",
+                  "});",
+                  "pm.test(\"Todas tienen TODAS las habilidades requeridas\", () => {",
+                  "  b.forEach(c => pm.expect(c.habilidades.map(h => h.codigo)).to.include(\"desarrollo_web_react\"));",
+                  "});",
+                  "pm.test(\"Ordenadas por coincidencias en opcionales (desc)\", () => {",
+                  "  for (let i = 1; i < b.length; i++) pm.expect(b[i-1].coincidenciasOpcionales).to.be.at.least(b[i].coincidenciasOpcionales);",
+                  "});",
+                  "pm.test(\"Ana suma 1 opcional (Node) y Bruno 0\", () => {",
+                  "  pm.expect(b.find(c => String(c.id) === pm.collectionVariables.get(\"s2_anaId\")).coincidenciasOpcionales).to.eql(1);",
+                  "  pm.expect(b.find(c => String(c.id) === pm.collectionVariables.get(\"s2_brunoId\")).coincidenciasOpcionales).to.eql(0);",
+                  "});",
+                  "pm.test(\"Indica si se le puede escribir (aceptaContacto) y no expone el contacto\", () => {",
+                  "  b.forEach(c => { pm.expect(c).to.have.property(\"aceptaContacto\"); pm.expect(c).to.not.have.property(\"contacto\"); });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sugeridas para 'Analista de Datos'",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/colaboradores/sugeridos?colectivoId={{s2_colectivoId}}&proyectoId={{s2_proyectoId}}&perfilId={{s2_perfilDatosId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colaboradores",
+                "sugeridos"
+              ],
+              "query": [
+                {
+                  "key": "colectivoId",
+                  "value": "{{s2_colectivoId}}"
+                },
+                {
+                  "key": "proyectoId",
+                  "value": "{{s2_proyectoId}}"
+                },
+                {
+                  "key": "perfilId",
+                  "value": "{{s2_perfilDatosId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const ids = pm.response.json().map(c => String(c.id));",
+                  "pm.test(\"Incluye a Carla\", () => pm.expect(ids).to.include(pm.collectionVariables.get(\"s2_carlaId\")));",
+                  "pm.test(\"No incluye a Ana ni Bruno\", () => {",
+                  "  pm.expect(ids).to.not.include(pm.collectionVariables.get(\"s2_anaId\"));",
+                  "  pm.expect(ids).to.not.include(pm.collectionVariables.get(\"s2_brunoId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Falta perfilId → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/colaboradores/sugeridos?colectivoId={{s2_colectivoId}}&proyectoId={{s2_proyectoId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colaboradores",
+                "sugeridos"
+              ],
+              "query": [
+                {
+                  "key": "colectivoId",
+                  "value": "{{s2_colectivoId}}"
+                },
+                {
+                  "key": "proyectoId",
+                  "value": "{{s2_proyectoId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"details señala el campo 'perfilId'\", () => {",
+                  "  const d = pm.response.json().details || [];",
+                  "  pm.expect(d.some(i => (i.path || []).includes(\"perfilId\"))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Perfil inexistente → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/colaboradores/sugeridos?colectivoId={{s2_colectivoId}}&proyectoId={{s2_proyectoId}}&perfilId=000000000000000000000000",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colaboradores",
+                "sugeridos"
+              ],
+              "query": [
+                {
+                  "key": "colectivoId",
+                  "value": "{{s2_colectivoId}}"
+                },
+                {
+                  "key": "proyectoId",
+                  "value": "{{s2_proyectoId}}"
+                },
+                {
+                  "key": "perfilId",
+                  "value": "000000000000000000000000"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Colectivo que no es dueño → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/colaboradores/sugeridos?colectivoId={{s2_otroColectivoId}}&proyectoId={{s2_proyectoId}}&perfilId={{s2_perfilDevId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colaboradores",
+                "sugeridos"
+              ],
+              "query": [
+                {
+                  "key": "colectivoId",
+                  "value": "{{s2_otroColectivoId}}"
+                },
+                {
+                  "key": "proyectoId",
+                  "value": "{{s2_proyectoId}}"
+                },
+                {
+                  "key": "perfilId",
+                  "value": "{{s2_perfilDevId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Búsqueda de proyectos según habilidades de la colaboradora (req 3.d)",
+      "item": [
+        {
+          "name": "Proyectos sugeridos para Ana (React+Node)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/proyectos/sugeridos?colaboradorId={{s2_anaId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "proyectos",
+                "sugeridos"
+              ],
+              "query": [
+                {
+                  "key": "colaboradorId",
+                  "value": "{{s2_anaId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Devuelve una lista no vacía\", () => pm.expect(b).to.be.an(\"array\").that.is.not.empty);",
+                  "const nuestro = b.find(p => String(p.id) === pm.collectionVariables.get(\"s2_proyectoId\"));",
+                  "pm.test(\"Incluye nuestro proyecto\", () => pm.expect(nuestro).to.exist);",
+                  "pm.test(\"perfilesQueEncajan: solo Frontend (Ana no es apta para Datos)\", () => {",
+                  "  const ids = nuestro.perfilesQueEncajan.map(x => String(x.id));",
+                  "  pm.expect(ids).to.include(pm.collectionVariables.get(\"s2_perfilDevId\"));",
+                  "  pm.expect(ids).to.not.include(pm.collectionVariables.get(\"s2_perfilDatosId\"));",
+                  "});",
+                  "pm.test(\"Indica cuántas opcionales coinciden (Node en Frontend = 1)\", () => {",
+                  "  pm.expect(nuestro.perfilesQueEncajan[0].coincidenciasOpcionales).to.eql(1);",
+                  "});",
+                  "pm.test(\"Solo proyectos VIGENTES\", () => b.forEach(p => pm.expect(p.estado).to.eql(\"VIGENTE\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Proyectos sugeridos para Carla (Análisis de Datos)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/proyectos/sugeridos?colaboradorId={{s2_carlaId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "proyectos",
+                "sugeridos"
+              ],
+              "query": [
+                {
+                  "key": "colaboradorId",
+                  "value": "{{s2_carlaId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const b = pm.response.json();",
+                  "const ids = b.map(p => String(p.id));",
+                  "pm.test(\"Incluye nuestro proyecto (perfil Analista de Datos)\", () => pm.expect(ids).to.include(pm.collectionVariables.get(\"s2_proyectoId\")));",
+                  "pm.test(\"Incluye 'Reportes de asistencia' del seed\", () => pm.expect(b.map(p => p.titulo)).to.include(\"Reportes de asistencia\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Falta colaboradorId → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/proyectos/sugeridos",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "proyectos",
+                "sugeridos"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"details señala el campo 'colaboradorId'\", () => {",
+                  "  const d = pm.response.json().details || [];",
+                  "  pm.expect(d.some(i => (i.path || []).includes(\"colaboradorId\"))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Colaboradora inexistente → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/proyectos/sugeridos?colaboradorId=000000000000000000000000",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "proyectos",
+                "sugeridos"
+              ],
+              "query": [
+                {
+                  "key": "colaboradorId",
+                  "value": "000000000000000000000000"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Notificaciones internas / mensajería (req 4)",
+      "item": [
+        {
+          "name": "Bandeja de Ana vacía al inicio",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/colaboradores/{{s2_anaId}}/mensajes",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{s2_anaId}}",
+                "mensajes"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Sin mensajes\", () => pm.expect(pm.response.json()).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Colectivo contacta a Ana (acepta contacto) → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/mensajes",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "mensajes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colectivoId\": \"{{s2_colectivoId}}\",\n    \"colaboradorId\": \"{{s2_anaId}}\",\n    \"proyectoId\": \"{{s2_proyectoId}}\",\n    \"perfilId\": \"{{s2_perfilDevId}}\",\n    \"texto\": \"¡Hola! Tu perfil encaja con nuestro proyecto, ¿te sumás?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set(\"s2_mensajeId\", b.id);",
+                  "pm.test(\"Mensaje no leído, con fecha y referencias\", () => {",
+                  "  pm.expect(b.leido).to.be.false;",
+                  "  pm.expect(b.fecha).to.be.a(\"string\");",
+                  "  pm.expect(b.perfilId).to.eql(pm.collectionVariables.get(\"s2_perfilDevId\"));",
+                  "  pm.expect(b.colaboradorId).to.eql(pm.collectionVariables.get(\"s2_anaId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bandeja de Ana tiene el mensaje",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/colaboradores/{{s2_anaId}}/mensajes",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{s2_anaId}}",
+                "mensajes"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Aparece el mensaje enviado\", () => {",
+                  "  const ids = pm.response.json().map(m => m.id);",
+                  "  pm.expect(ids).to.include(pm.collectionVariables.get(\"s2_mensajeId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Contactar a Bruno (NO acepta contacto) → 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/mensajes",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "mensajes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colectivoId\": \"{{s2_colectivoId}}\",\n    \"colaboradorId\": \"{{s2_brunoId}}\",\n    \"proyectoId\": \"{{s2_proyectoId}}\",\n    \"perfilId\": \"{{s2_perfilDevId}}\",\n    \"texto\": \"¡Hola! Tu perfil encaja con nuestro proyecto, ¿te sumás?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bandeja de Bruno sigue vacía",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/colaboradores/{{s2_brunoId}}/mensajes",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{s2_brunoId}}",
+                "mensajes"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"No se le envió nada\", () => pm.expect(pm.response.json()).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Perfil que no es del proyecto → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/mensajes",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "mensajes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colectivoId\": \"{{s2_colectivoId}}\",\n    \"colaboradorId\": \"{{s2_anaId}}\",\n    \"proyectoId\": \"{{s2_proyectoId}}\",\n    \"perfilId\": \"{{s2_perfilAjenoId}}\",\n    \"texto\": \"¡Hola! Tu perfil encaja con nuestro proyecto, ¿te sumás?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Texto vacío → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/mensajes",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "mensajes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colectivoId\": \"{{s2_colectivoId}}\",\n    \"colaboradorId\": \"{{s2_anaId}}\",\n    \"proyectoId\": \"{{s2_proyectoId}}\",\n    \"perfilId\": \"{{s2_perfilDevId}}\",\n    \"texto\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"details señala el campo 'texto'\", () => {",
+                  "  const d = pm.response.json().details || [];",
+                  "  pm.expect(d.some(i => (i.path || []).includes(\"texto\"))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ids que no son ObjectId → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/mensajes",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "mensajes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colectivoId\": \"{{s2_colectivoId}}\",\n    \"colaboradorId\": \"abc\",\n    \"proyectoId\": \"{{s2_proyectoId}}\",\n    \"perfilId\": \"{{s2_perfilDevId}}\",\n    \"texto\": \"¡Hola! Tu perfil encaja con nuestro proyecto, ¿te sumás?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"details señala el campo 'colaboradorId'\", () => {",
+                  "  const d = pm.response.json().details || [];",
+                  "  pm.expect(d.some(i => (i.path || []).includes(\"colaboradorId\"))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Colectivo que no es dueño del proyecto → 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/mensajes",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "mensajes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colectivoId\": \"{{s2_otroColectivoId}}\",\n    \"colaboradorId\": \"{{s2_anaId}}\",\n    \"proyectoId\": \"{{s2_proyectoId}}\",\n    \"perfilId\": \"{{s2_perfilDevId}}\",\n    \"texto\": \"¡Hola! Tu perfil encaja con nuestro proyecto, ¿te sumás?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Otra persona marca como leído → 403",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/mensajes/{{s2_mensajeId}}/leido",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "mensajes",
+                "{{s2_mensajeId}}",
+                "leido"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colaboradorId\": \"{{s2_carlaId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ana marca como leído → 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/mensajes/{{s2_mensajeId}}/leido",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "mensajes",
+                "{{s2_mensajeId}}",
+                "leido"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colaboradorId\": \"{{s2_anaId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"leido = true\", () => pm.expect(pm.response.json().leido).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mensaje inexistente → 404",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/mensajes/000000000000000000000000/leido",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "mensajes",
+                "000000000000000000000000",
+                "leido"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colaboradorId\": \"{{s2_anaId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Anotarse por perfil + contribuciones anónimas",
+      "item": [
+        {
+          "name": "Ana se anota al perfil Frontend (pública) → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/proyectos/{{s2_proyectoId}}/colaboraciones",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "colaboraciones"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colaboradorId\": \"{{s2_anaId}}\",\n    \"perfilId\": \"{{s2_perfilDevId}}\",\n    \"anonima\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set(\"s2_colabAnaId\", b.id);",
+                  "pm.test(\"Queda asociada al perfil\", () => pm.expect(b.perfilId).to.eql(pm.collectionVariables.get(\"s2_perfilDevId\")));",
+                  "pm.test(\"Pública: muestra quién la hizo\", () => {",
+                  "  pm.expect(b.anonima).to.be.false;",
+                  "  pm.expect(b.colaborador.nombreFantasia).to.eql(\"QA Ana\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bruno se anota al perfil Frontend como ANÓNIMA → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/proyectos/{{s2_proyectoId}}/colaboraciones",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "colaboraciones"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colaboradorId\": \"{{s2_brunoId}}\",\n    \"perfilId\": \"{{s2_perfilDevId}}\",\n    \"anonima\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set(\"s2_colabBrunoId\", b.id);",
+                  "pm.test(\"Anónima: la contribución existe pero no dice quién\", () => {",
+                  "  pm.expect(b.anonima).to.be.true;",
+                  "  pm.expect(b.colaborador).to.be.null;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ana se anota otra vez al mismo perfil → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/proyectos/{{s2_proyectoId}}/colaboraciones",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "colaboraciones"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colaboradorId\": \"{{s2_anaId}}\",\n    \"perfilId\": \"{{s2_perfilDevId}}\",\n    \"anonima\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bruno al perfil Datos (no tiene la requerida) → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/proyectos/{{s2_proyectoId}}/colaboraciones",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "colaboraciones"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colaboradorId\": \"{{s2_brunoId}}\",\n    \"perfilId\": \"{{s2_perfilDatosId}}\",\n    \"anonima\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sin perfilId → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/proyectos/{{s2_proyectoId}}/colaboraciones",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "colaboraciones"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colaboradorId\": \"{{s2_anaId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"details señala el campo 'perfilId'\", () => {",
+                  "  const d = pm.response.json().details || [];",
+                  "  pm.expect(d.some(i => (i.path || []).includes(\"perfilId\"))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Perfil inexistente → 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/proyectos/{{s2_proyectoId}}/colaboraciones",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "colaboraciones"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colaboradorId\": \"{{s2_anaId}}\",\n    \"perfilId\": \"000000000000000000000000\",\n    \"anonima\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listado público: anónima sin autor y nadie expone contacto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/proyectos/{{s2_proyectoId}}/colaboraciones",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "colaboraciones"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Figuran las 2 contribuciones\", () => pm.expect(b).to.have.length(2));",
+                  "pm.test(\"La anónima figura sin colaborador\", () => {",
+                  "  const anon = b.find(c => c.id === pm.collectionVariables.get(\"s2_colabBrunoId\"));",
+                  "  pm.expect(anon.anonima).to.be.true;",
+                  "  pm.expect(anon.colaborador).to.be.null;",
+                  "});",
+                  "pm.test(\"La vista pública no muestra contacto\", () => b.forEach(c => { if (c.colaborador) pm.expect(c.colaborador).to.not.have.property(\"contacto\"); }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vista del colectivo dueño: ve el contacto de Ana",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/colaboraciones",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos",
+                "{{s2_colectivoId}}",
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "colaboraciones"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Ve el contacto de quien se anotó públicamente\", () => {",
+                  "  const ana = b.find(c => c.id === pm.collectionVariables.get(\"s2_colabAnaId\"));",
+                  "  pm.expect(ana.colaborador.contacto.mail).to.eql(\"ana@qa.org\");",
+                  "});",
+                  "pm.test(\"La anónima sigue sin revelar a la persona\", () => {",
+                  "  const anon = b.find(c => c.id === pm.collectionVariables.get(\"s2_colabBrunoId\"));",
+                  "  pm.expect(anon.colaborador).to.be.null;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Historial de Bruno no lista la anónima",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/colaboradores/{{s2_brunoId}}/colaboraciones",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{s2_brunoId}}",
+                "colaboraciones"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Historial vacío (su única contribución es anónima)\", () => pm.expect(pm.response.json()).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ya anotadas, no vuelven a aparecer como sugeridas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/colaboradores/sugeridos?colectivoId={{s2_colectivoId}}&proyectoId={{s2_proyectoId}}&perfilId={{s2_perfilDevId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colaboradores",
+                "sugeridos"
+              ],
+              "query": [
+                {
+                  "key": "colectivoId",
+                  "value": "{{s2_colectivoId}}"
+                },
+                {
+                  "key": "proyectoId",
+                  "value": "{{s2_proyectoId}}"
+                },
+                {
+                  "key": "perfilId",
+                  "value": "{{s2_perfilDevId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const ids = pm.response.json().map(c => String(c.id));",
+                  "pm.test(\"Ana y Bruno quedan excluidos\", () => {",
+                  "  pm.expect(ids).to.not.include(pm.collectionVariables.get(\"s2_anaId\"));",
+                  "  pm.expect(ids).to.not.include(pm.collectionVariables.get(\"s2_brunoId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Otra persona intenta des-anonimizar → 403",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colaboraciones/{{s2_colabBrunoId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colaboraciones",
+                "{{s2_colabBrunoId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colaboradorId\": \"{{s2_anaId}}\",\n    \"anonima\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bruno hace pública su contribución → 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colaboraciones/{{s2_colabBrunoId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colaboraciones",
+                "{{s2_colabBrunoId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colaboradorId\": \"{{s2_brunoId}}\",\n    \"anonima\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Ahora muestra quién la hizo\", () => {",
+                  "  pm.expect(b.anonima).to.be.false;",
+                  "  pm.expect(b.colaborador.nombreFantasia).to.eql(\"QA Bruno\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. CRUD de logros (req 3.b)",
+      "item": [
+        {
+          "name": "Crear logro → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/logros",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos",
+                "{{s2_colectivoId}}",
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "logros"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"titulo\": \"MVP publicado\",\n    \"descripcion\": \"Primera versión online\",\n    \"porcentajeConcrecion\": 30,\n    \"urlSistema\": \"https://qa-turnos.example.org\",\n    \"urlCodigoFuente\": \"https://github.com/qa/turnos\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set(\"s2_logroId\", b.id);",
+                  "pm.test(\"Guarda porcentaje, hito y enlaces\", () => {",
+                  "  pm.expect(b.porcentajeConcrecion).to.eql(30);",
+                  "  pm.expect(b.urlSistema).to.eql(\"https://qa-turnos.example.org\");",
+                  "  pm.expect(b.urlCodigoFuente).to.eql(\"https://github.com/qa/turnos\");",
+                  "  pm.expect(b.fecha).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"Location apunta a la ruta pública\", () => pm.expect(pm.response.headers.get(\"Location\")).to.include(\"/proyectos/\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar logros (público)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/proyectos/{{s2_proyectoId}}/logros",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "logros"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Tiene 1 logro\", () => pm.expect(pm.response.json()).to.have.length(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Obtener logro por id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/proyectos/{{s2_proyectoId}}/logros/{{s2_logroId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "logros",
+                "{{s2_logroId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Devuelve el logro\", () => pm.expect(pm.response.json().titulo).to.eql(\"MVP publicado\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT logro → 200",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/logros/{{s2_logroId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos",
+                "{{s2_colectivoId}}",
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "logros",
+                "{{s2_logroId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"titulo\": \"Beta pública\",\n    \"descripcion\": \"Primera versión online\",\n    \"porcentajeConcrecion\": 60,\n    \"urlSistema\": \"https://qa-turnos.example.org\",\n    \"urlCodigoFuente\": \"https://github.com/qa/turnos\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Reemplaza título y porcentaje\", () => { pm.expect(b.titulo).to.eql(\"Beta pública\"); pm.expect(b.porcentajeConcrecion).to.eql(60); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH logro (solo porcentaje) → 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/logros/{{s2_logroId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos",
+                "{{s2_colectivoId}}",
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "logros",
+                "{{s2_logroId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"porcentajeConcrecion\": 75\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Cambia solo el porcentaje\", () => { pm.expect(b.porcentajeConcrecion).to.eql(75); pm.expect(b.titulo).to.eql(\"Beta pública\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Porcentaje > 100 → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/logros",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos",
+                "{{s2_colectivoId}}",
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "logros"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"titulo\": \"MVP publicado\",\n    \"descripcion\": \"Primera versión online\",\n    \"porcentajeConcrecion\": 150,\n    \"urlSistema\": \"https://qa-turnos.example.org\",\n    \"urlCodigoFuente\": \"https://github.com/qa/turnos\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"details señala el campo 'porcentajeConcrecion'\", () => {",
+                  "  const d = pm.response.json().details || [];",
+                  "  pm.expect(d.some(i => (i.path || []).includes(\"porcentajeConcrecion\"))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Porcentaje negativo → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/logros",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos",
+                "{{s2_colectivoId}}",
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "logros"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"titulo\": \"MVP publicado\",\n    \"descripcion\": \"Primera versión online\",\n    \"porcentajeConcrecion\": -5,\n    \"urlSistema\": \"https://qa-turnos.example.org\",\n    \"urlCodigoFuente\": \"https://github.com/qa/turnos\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"details señala el campo 'porcentajeConcrecion'\", () => {",
+                  "  const d = pm.response.json().details || [];",
+                  "  pm.expect(d.some(i => (i.path || []).includes(\"porcentajeConcrecion\"))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "URL de código fuente inválida → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/logros",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos",
+                "{{s2_colectivoId}}",
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "logros"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"titulo\": \"MVP publicado\",\n    \"descripcion\": \"Primera versión online\",\n    \"porcentajeConcrecion\": 30,\n    \"urlSistema\": \"https://qa-turnos.example.org\",\n    \"urlCodigoFuente\": \"github/qa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"details señala el campo 'urlCodigoFuente'\", () => {",
+                  "  const d = pm.response.json().details || [];",
+                  "  pm.expect(d.some(i => (i.path || []).includes(\"urlCodigoFuente\"))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sin título → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/logros",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos",
+                "{{s2_colectivoId}}",
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "logros"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"descripcion\": \"Primera versión online\",\n    \"porcentajeConcrecion\": 30,\n    \"urlSistema\": \"https://qa-turnos.example.org\",\n    \"urlCodigoFuente\": \"https://github.com/qa/turnos\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"details señala el campo 'titulo'\", () => {",
+                  "  const d = pm.response.json().details || [];",
+                  "  pm.expect(d.some(i => (i.path || []).includes(\"titulo\"))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH body vacío → 400",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/logros/{{s2_logroId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos",
+                "{{s2_colectivoId}}",
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "logros",
+                "{{s2_logroId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Colectivo que no es dueño → 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colectivos/{{s2_otroColectivoId}}/proyectos/{{s2_proyectoId}}/logros",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos",
+                "{{s2_otroColectivoId}}",
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "logros"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"titulo\": \"MVP publicado\",\n    \"descripcion\": \"Primera versión online\",\n    \"porcentajeConcrecion\": 30,\n    \"urlSistema\": \"https://qa-turnos.example.org\",\n    \"urlCodigoFuente\": \"https://github.com/qa/turnos\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear logro temporal (para borrar)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/logros",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos",
+                "{{s2_colectivoId}}",
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "logros"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"titulo\": \"Temporal\",\n    \"descripcion\": \"Primera versión online\",\n    \"porcentajeConcrecion\": 30,\n    \"urlSistema\": \"https://qa-turnos.example.org\",\n    \"urlCodigoFuente\": \"https://github.com/qa/turnos\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"s2_logroTmpId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE logro → 204",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/logros/{{s2_logroTmpId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos",
+                "{{s2_colectivoId}}",
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "logros",
+                "{{s2_logroTmpId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET logro borrado → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/proyectos/{{s2_proyectoId}}/logros/{{s2_logroTmpId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "logros",
+                "{{s2_logroTmpId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Proyecto finalizado bloquea todo lo nuevo",
+      "item": [
+        {
+          "name": "Finalizar proyecto → 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos",
+                "{{s2_colectivoId}}",
+                "proyectos",
+                "{{s2_proyectoId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"estado\": \"FINALIZADO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Estado FINALIZADO\", () => pm.expect(pm.response.json().estado).to.eql(\"FINALIZADO\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Anotarse a proyecto finalizado → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/proyectos/{{s2_proyectoId}}/colaboraciones",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "colaboraciones"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"colaboradorId\": \"{{s2_carlaId}}\",\n    \"perfilId\": \"{{s2_perfilDatosId}}\",\n    \"anonima\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear perfil en proyecto finalizado → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos",
+                "{{s2_colectivoId}}",
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "perfiles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"descripcion\": \"Analista de Datos\",\n    \"habilidadesRequeridasCodigo\": [\n        \"analisis_de_datos\"\n    ],\n    \"tipoCompromiso\": {\n        \"cantidad\": 15,\n        \"tipo\": \"HORAS_MENSUALES\"\n    },\n    \"modalidadesColaboracion\": [\n        \"INCENTIVO\"\n    ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar perfil en proyecto finalizado → 400",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/perfiles/{{s2_perfilDatosId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos",
+                "{{s2_colectivoId}}",
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "perfiles",
+                "{{s2_perfilDatosId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"descripcion\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cargar logro en proyecto finalizado → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{URL}}/colectivos/{{s2_colectivoId}}/proyectos/{{s2_proyectoId}}/logros",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colectivos",
+                "{{s2_colectivoId}}",
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "logros"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"titulo\": \"MVP publicado\",\n    \"descripcion\": \"Primera versión online\",\n    \"porcentajeConcrecion\": 30,\n    \"urlSistema\": \"https://qa-turnos.example.org\",\n    \"urlCodigoFuente\": \"https://github.com/qa/turnos\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar colaboradoras para proyecto finalizado → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/colaboradores/sugeridos?colectivoId={{s2_colectivoId}}&proyectoId={{s2_proyectoId}}&perfilId={{s2_perfilDatosId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "colaboradores",
+                "sugeridos"
+              ],
+              "query": [
+                {
+                  "key": "colectivoId",
+                  "value": "{{s2_colectivoId}}"
+                },
+                {
+                  "key": "proyectoId",
+                  "value": "{{s2_proyectoId}}"
+                },
+                {
+                  "key": "perfilId",
+                  "value": "{{s2_perfilDatosId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con formato { status: 'fail', message, timestamp }\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(\"fail\");",
+                  "  pm.expect(b.message).to.be.a(\"string\");",
+                  "  pm.expect(b.timestamp).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ya no aparece en proyectos sugeridos de Carla",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/proyectos/sugeridos?colaboradorId={{s2_carlaId}}",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "proyectos",
+                "sugeridos"
+              ],
+              "query": [
+                {
+                  "key": "colaboradorId",
+                  "value": "{{s2_carlaId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Nuestro proyecto no figura\", () => {",
+                  "  pm.expect(pm.response.json().map(p => String(p.id))).to.not.include(pm.collectionVariables.get(\"s2_proyectoId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Los logros siguen visibles (trazabilidad)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{URL}}/proyectos/{{s2_proyectoId}}/logros",
+              "host": [
+                "{{URL}}"
+              ],
+              "path": [
+                "proyectos",
+                "{{s2_proyectoId}}",
+                "logros"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Sigue estando el logro\", () => pm.expect(pm.response.json()).to.have.length(1));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "URL",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "s2_colectivoId",
+      "value": ""
+    },
+    {
+      "key": "s2_otroColectivoId",
+      "value": ""
+    },
+    {
+      "key": "s2_proyectoId",
+      "value": ""
+    },
+    {
+      "key": "s2_perfilDevId",
+      "value": ""
+    },
+    {
+      "key": "s2_perfilDatosId",
+      "value": ""
+    },
+    {
+      "key": "s2_perfilTmpId",
+      "value": ""
+    },
+    {
+      "key": "s2_perfilAjenoId",
+      "value": ""
+    },
+    {
+      "key": "s2_anaId",
+      "value": ""
+    },
+    {
+      "key": "s2_brunoId",
+      "value": ""
+    },
+    {
+      "key": "s2_carlaId",
+      "value": ""
+    },
+    {
+      "key": "s2_mensajeId",
+      "value": ""
+    },
+    {
+      "key": "s2_colabAnaId",
+      "value": ""
+    },
+    {
+      "key": "s2_colabBrunoId",
+      "value": ""
+    },
+    {
+      "key": "s2_logroId",
+      "value": ""
+    },
+    {
+      "key": "s2_logroTmpId",
+      "value": ""
+    }
+  ]
+}

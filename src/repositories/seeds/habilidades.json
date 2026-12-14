@@ -1,0 +1,22 @@
+[
+  {
+    "titulo": "Desarrollo Web React",
+    "descripcion": "Construcción de interfaces con React"
+  },
+  {
+    "titulo": "Node.js Backend",
+    "descripcion": "APIs y servicios con Node.js y Express"
+  },
+  {
+    "titulo": "Base de Datos SQL",
+    "descripcion": "Diseño y consultas sobre bases relacionales"
+  },
+  {
+    "titulo": "Análisis de Datos",
+    "descripcion": "Limpieza, reportes y visualización de datos"
+  },
+  {
+    "titulo": "Despliegue en la Nube",
+    "descripcion": "Publicar y mantener aplicaciones en servidores y servicios cloud"
+  }
+]

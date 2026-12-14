@@ -1,0 +1,50 @@
+{
+  "$schema": "https://aka.ms/codetour-schema",
+  "title": "09 - Tests: cómo se prueba cada capa",
+  "description": "Cómo están armados los tests con Jest: services probados con repositorios falsos (sin base de datos), promesas sin async/await y dominio probado en aislamiento.",
+  "steps": [
+    {
+      "file": "package.json",
+      "line": 7,
+      "title": "Cómo se corren",
+      "description": "## Cómo se corren\n\n`npm test` corre Jest. El flag `--experimental-vm-modules` es porque el proyecto usa módulos ES (`import`/`export`)."
+    },
+    {
+      "file": "test/services/ColectivoService.test.js",
+      "line": 36,
+      "title": "Un repositorio falso",
+      "description": "## Un repositorio falso\n\nLos tests de services **no usan Mongo**: cada método del repositorio es un `jest.fn()` que devuelve una promesa (`mockResolvedValue`). Así se prueba solo la lógica del service, rápido y sin depender de una base."
+    },
+    {
+      "file": "test/services/ColectivoService.test.js",
+      "line": 74,
+      "title": "Por qué se puede mockear",
+      "description": "## Por qué se puede mockear\n\nEl service recibe sus dependencias por constructor. En la app se las pasa el container; en el test, los mocks."
+    },
+    {
+      "file": "test/services/ColectivoService.test.js",
+      "line": 18,
+      "title": "Simular errores de Mongo",
+      "description": "## Simular errores de Mongo\n\nPara probar el 409 alcanza con que el mock rechace con un error de código `11000`."
+    },
+    {
+      "file": "test/services/ColectivoService.test.js",
+      "line": 102,
+      "title": "Probar promesas sin async/await",
+      "description": "## Probar promesas sin async/await\n\nEl test **devuelve** la promesa: `return service.x().then(...)` para el caso feliz, o `return expect(service.x()).rejects.toThrow(...)` para los errores. Si no se devuelve, Jest termina el test antes de que la promesa se resuelva."
+    },
+    {
+      "file": "test/domains/Proyecto.test.js",
+      "line": 93,
+      "title": "Tests de dominio",
+      "description": "## Tests de dominio\n\nPrueban las reglas de las clases de `src/domains/` directamente, sin services ni base."
+    },
+    {
+      "file": "test/domains/Colaborador.test.js",
+      "line": 103,
+      "title": "Mockear lo que no se persiste",
+      "description": "## Mockear lo que no se persiste\n\nLa regla del contacto necesita saber si un proyecto es del colectivo. Como esos datos no se cargan dentro del colectivo, el test usa un colectivo falso con `tieneProyecto`."
+    }
+  ],
+  "nextTour": "10 - Decisiones de diseño"
+}

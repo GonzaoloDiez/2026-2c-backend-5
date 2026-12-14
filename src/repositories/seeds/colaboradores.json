@@ -1,0 +1,49 @@
+[
+  {
+    "nombreFantasia": "Dami",
+    "presentacion": "Desarrolladora frontend",
+    "contacto": { "mail": "dami@codigoavoluntad.org" },
+    "aceptaContacto": true,
+    "habilidadesCodigo": ["desarrollo_web_react"]
+  },
+  {
+    "nombre": "David",
+    "apellido": "Grohl",
+    "presentacion": "Backend y bases de datos",
+    "contacto": { "mail": "david@codigoavoluntad.org" },
+    "habilidadesCodigo": ["node_js_backend", "base_de_datos_sql"]
+  },
+  {
+    "nombre": "Robert",
+    "apellido": "Daniro",
+    "presentacion": "Bus driver",
+    "contacto": { "mail": "rober@codigoavoluntad.org" },
+    "habilidadesCodigo": ["desarrollo_web_react"]
+  },
+  {
+    "nombre": "Lucía",
+    "apellido": "Fernández",
+    "pronombres": ["ELLA"],
+    "presentacion": "Analista de datos",
+    "contacto": { "mail": "lucia@codigoavoluntad.org", "numeroTelefono": "+54 221 555-0101" },
+    "aceptaContacto": true,
+    "habilidadesCodigo": ["base_de_datos_sql", "analisis_de_datos"]
+  },
+  {
+    "nombreFantasia": "Byte",
+    "pronombres": ["ELLE"],
+    "presentacion": "Fullstack, me sumo a proyectos chicos",
+    "contacto": { "mail": "byte@codigoavoluntad.org" },
+    "aceptaContacto": true,
+    "habilidadesCodigo": ["desarrollo_web_react", "node_js_backend"]
+  },
+  {
+    "nombre": "Martín",
+    "apellido": "Sosa",
+    "urlPerfilGit": "https://github.com/martinsosa",
+    "pronombres": ["EL"],
+    "presentacion": "Backend con Node.js",
+    "contacto": { "numeroTelefono": "+54 11 5555-0202" },
+    "habilidadesCodigo": ["node_js_backend", "despliegue_en_la_nube"]
+  }
+]

@@ -1,0 +1,56 @@
+{
+  "$schema": "https://aka.ms/codetour-schema",
+  "title": "04 - GeoInformation: caché de provincias y localidades",
+  "description": "La Entrega 1 bis: una caché en memoria con datos geográficos de una API externa, que se refresca sola cada 2 horas y responde aunque la API externa esté caída.",
+  "steps": [
+    {
+      "file": "src/cache/GeoInformationCache.js",
+      "line": 1,
+      "title": "Cada cuánto se refresca",
+      "description": "## Cada cuánto se refresca\n\n7.200.000 ms = **2 horas**, como pide el enunciado."
+    },
+    {
+      "file": "src/cache/GeoInformationCache.js",
+      "line": 12,
+      "title": "Carga inicial y refresco",
+      "description": "## Carga inicial y refresco\n\n`iniciar()` carga los datos una vez y programa el refresco con `setInterval`. `detener()` corta el timer (útil para no acumular timers en pruebas)."
+    },
+    {
+      "file": "server.js",
+      "line": 21,
+      "title": "⚠️ Hoy está desactivada",
+      "description": "## ⚠️ Hoy está desactivada\n\nLa llamada a `iniciar()` está **comentada** y `geoInformationCache` no se importa (ver el comentario de la línea 3). Sin ella la caché nunca se llena y los endpoints de `/geoinformation` responden `null`.\n\nPara activarla: sumar `geoInformationCache` al import de `container.js` y descomentar esta línea."
+    },
+    {
+      "file": "src/cache/GeoInformationCache.js",
+      "line": 22,
+      "title": "Qué hace cada refresco",
+      "description": "## Qué hace cada refresco\n\nDispara tres cargas en paralelo: provincias, localidades y el árbol de provincias. Cada `.catch` evita que una falla de la API externa tumbe el servidor: si falla, la caché conserva el último dato."
+    },
+    {
+      "file": "src/services/GeoInformationApiService.js",
+      "line": 46,
+      "title": "Reintentos ante fallos",
+      "description": "## Reintentos ante fallos\n\nSi la API externa falla, reintenta hasta 3 veces antes de rendirse.\n\nPendientes conocidos: la URL está fija en el código (`this.url`) y el contador de intentos es compartido entre las tres cargas paralelas."
+    },
+    {
+      "file": "src/snapshots/GeoInformationSnapshot.js",
+      "line": 5,
+      "title": "Dónde vive la caché",
+      "description": "## Dónde vive la caché\n\nEs una \"foto\" en memoria con tres propiedades. Arranca en `null` hasta la primera carga exitosa. No usa Mongo: el enunciado pide una caché en memoria."
+    },
+    {
+      "file": "src/container.js",
+      "line": 44,
+      "title": "Una sola instancia",
+      "description": "## Una sola instancia\n\nEl container crea **un único** snapshot y lo comparten la caché (que lo llena) y el service que leen los endpoints. Si hubiera dos, la API leería uno vacío."
+    },
+    {
+      "file": "src/controllers/GeoInformationApiController.js",
+      "line": 6,
+      "title": "La consulta lee la caché",
+      "description": "## La consulta lee la caché\n\n`GET /geoinformation/provinces` responde con lo guardado: no le pega a la API externa en cada pedido. Por eso es rápido y funciona aunque esa API esté caída.\n\n---\n\n**En resumen:** al arrancar (y cada 2 horas) se traen provincias y localidades de la API externa, con reintentos, y se guardan en memoria; los endpoints responden desde esa copia."
+    }
+  ],
+  "nextTour": "05 - Persistencia en MongoDB"
+}

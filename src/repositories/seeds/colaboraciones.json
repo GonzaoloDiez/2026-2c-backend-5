@@ -1,0 +1,14 @@
+[
+  { "proyecto": "Sitio institucional", "perfil": "Desarrollo del frontend del sitio", "colaborador": "Dami" },
+  { "proyecto": "Agenda de asambleas", "perfil": "Calendario público de la asamblea", "colaborador": "Dami" },
+  { "proyecto": "Mapa de murales", "perfil": "Interfaz del mapa interactivo", "colaborador": "Robert Daniro" },
+  { "proyecto": "Mapa de murales", "perfil": "API con la ubicación de los murales", "colaborador": "Byte", "anonima": true },
+  { "proyecto": "Plataforma de apoyo escolar", "perfil": "Pantallas de turnos y seguimiento", "colaborador": "Byte" },
+  { "proyecto": "API de gestión", "perfil": "Backend de la API de gestión", "colaborador": "David Grohl" },
+  { "proyecto": "Catálogo en línea", "perfil": "Servicio de búsqueda del catálogo", "colaborador": "David Grohl" },
+  { "proyecto": "Inventario de semillas", "perfil": "Base de datos del banco de semillas", "colaborador": "Lucía Fernández" },
+  { "proyecto": "Migración de préstamos", "perfil": "Migración de los registros a la base relacional", "colaborador": "Lucía Fernández" },
+  { "proyecto": "Reportes de asistencia", "perfil": "Reportes de asistencia a los talleres", "colaborador": "Lucía Fernández" },
+  { "proyecto": "Relevamiento de reclamos", "perfil": "Backend de carga de reclamos", "colaborador": "Martín Sosa" },
+  { "proyecto": "Migración de préstamos", "perfil": "Despliegue de la nueva base en la nube", "colaborador": "Martín Sosa", "anonima": true }
+]
